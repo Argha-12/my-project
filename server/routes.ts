@@ -17,6 +17,7 @@ import {
   comparePassword, 
   authMiddleware, 
   optionalAuthMiddleware,
+  adminMiddleware,
   type AuthRequest 
 } from "./auth";
 import { z } from "zod";
@@ -133,13 +134,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/users", async (req, res) => {
+  app.post("/api/users", adminMiddleware, async (req, res) => {
     try {
       const validated = insertUserSchema.parse(req.body);
-      const user = await storage.createUser(validated);
-      res.status(201).json(user);
+      
+      // Hash the password before storing
+      const hashedPassword = await hashPassword(validated.password);
+      
+      const user = await storage.createUser({
+        ...validated,
+        password: hashedPassword,
+      });
+      
+      const { password: _, ...userWithoutPassword } = user;
+      res.status(201).json(userWithoutPassword);
     } catch (error) {
       res.status(400).json({ error: "Invalid user data" });
+    }
+  });
+
+  app.patch("/api/users/:id", adminMiddleware, async (req, res) => {
+    try {
+      // If password is being updated, hash it
+      const updateData = { ...req.body };
+      if (updateData.password) {
+        updateData.password = await hashPassword(updateData.password);
+      }
+
+      const user = await storage.updateUser(req.params.id, updateData);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update user" });
+    }
+  });
+
+  app.delete("/api/users/:id", adminMiddleware, async (req: AuthRequest, res) => {
+    try {
+      // Prevent admins from deleting themselves
+      if (req.user && req.user.id === req.params.id) {
+        return res.status(400).json({ error: "Cannot delete your own account" });
+      }
+
+      const success = await storage.deleteUser(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "User not found" });
+      }
+      
+      res.status(204).send();
+    } catch (error) {
+      res.status(400).json({ error: "Failed to delete user" });
     }
   });
 
