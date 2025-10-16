@@ -1,4 +1,4 @@
-import { Home, Users, Ticket, CheckSquare, Receipt, Briefcase, LogOut } from "lucide-react";
+import { Home, Users, Ticket, CheckSquare, Receipt, Briefcase, Calendar, LogOut } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import {
@@ -49,6 +49,12 @@ const menuItems = [
     url: "/employees",
     icon: Briefcase,
     testId: "link-employees",
+  },
+  {
+    title: "Leave Requests",
+    url: "/leave-requests",
+    icon: Calendar,
+    testId: "link-leave-requests",
   },
 ];
 

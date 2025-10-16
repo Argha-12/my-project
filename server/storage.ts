@@ -1,12 +1,13 @@
 // Referenced from blueprint:javascript_database integration
 import { 
-  users, leads, tickets, tasks, expenses, employees,
+  users, leads, tickets, tasks, expenses, employees, leaveRequests,
   type User, type InsertUser,
   type Lead, type InsertLead,
   type Ticket, type InsertTicket,
   type Task, type InsertTask,
   type Expense, type InsertExpense,
-  type Employee, type InsertEmployee
+  type Employee, type InsertEmployee,
+  type LeaveRequest, type InsertLeaveRequest
 } from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -52,6 +53,13 @@ export interface IStorage {
   createEmployee(employee: InsertEmployee): Promise<Employee>;
   updateEmployee(id: string, employee: Partial<InsertEmployee>): Promise<Employee | undefined>;
   deleteEmployee(id: string): Promise<void>;
+  
+  // Leave Requests
+  getLeaveRequest(id: string): Promise<LeaveRequest | undefined>;
+  getAllLeaveRequests(): Promise<LeaveRequest[]>;
+  createLeaveRequest(leaveRequest: InsertLeaveRequest): Promise<LeaveRequest>;
+  updateLeaveRequest(id: string, leaveRequest: Partial<InsertLeaveRequest>): Promise<LeaveRequest | undefined>;
+  deleteLeaveRequest(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -231,6 +239,37 @@ export class DatabaseStorage implements IStorage {
 
   async deleteEmployee(id: string): Promise<void> {
     await db.delete(employees).where(eq(employees.id, id));
+  }
+
+  // Leave Requests
+  async getLeaveRequest(id: string): Promise<LeaveRequest | undefined> {
+    const [leaveRequest] = await db.select().from(leaveRequests).where(eq(leaveRequests.id, id));
+    return leaveRequest || undefined;
+  }
+
+  async getAllLeaveRequests(): Promise<LeaveRequest[]> {
+    return await db.select().from(leaveRequests);
+  }
+
+  async createLeaveRequest(insertLeaveRequest: InsertLeaveRequest): Promise<LeaveRequest> {
+    const [leaveRequest] = await db
+      .insert(leaveRequests)
+      .values(insertLeaveRequest)
+      .returning();
+    return leaveRequest;
+  }
+
+  async updateLeaveRequest(id: string, updateData: Partial<InsertLeaveRequest>): Promise<LeaveRequest | undefined> {
+    const [leaveRequest] = await db
+      .update(leaveRequests)
+      .set(updateData)
+      .where(eq(leaveRequests.id, id))
+      .returning();
+    return leaveRequest || undefined;
+  }
+
+  async deleteLeaveRequest(id: string): Promise<void> {
+    await db.delete(leaveRequests).where(eq(leaveRequests.id, id));
   }
 }
 

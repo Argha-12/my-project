@@ -446,6 +446,104 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Leave Requests routes
+  app.get("/api/leave-requests", authMiddleware, async (_req, res) => {
+    try {
+      const leaveRequests = await storage.getAllLeaveRequests();
+      res.json(leaveRequests);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch leave requests" });
+    }
+  });
+
+  app.get("/api/leave-requests/:id", authMiddleware, async (req, res) => {
+    try {
+      const leaveRequest = await storage.getLeaveRequest(req.params.id);
+      if (!leaveRequest) {
+        return res.status(404).json({ error: "Leave request not found" });
+      }
+      res.json(leaveRequest);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch leave request" });
+    }
+  });
+
+  app.post("/api/leave-requests", authMiddleware, async (req, res) => {
+    try {
+      const { insertLeaveRequestSchema } = await import("@shared/schema");
+      const validated = insertLeaveRequestSchema.parse(req.body);
+      const leaveRequest = await storage.createLeaveRequest(validated);
+      res.status(201).json(leaveRequest);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid leave request data" });
+    }
+  });
+
+  app.patch("/api/leave-requests/:id", authMiddleware, async (req, res) => {
+    try {
+      const leaveRequest = await storage.updateLeaveRequest(req.params.id, req.body);
+      if (!leaveRequest) {
+        return res.status(404).json({ error: "Leave request not found" });
+      }
+      res.json(leaveRequest);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update leave request" });
+    }
+  });
+
+  app.delete("/api/leave-requests/:id", authMiddleware, async (req, res) => {
+    try {
+      await storage.deleteLeaveRequest(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete leave request" });
+    }
+  });
+
+  app.patch("/api/leave-requests/:id/approve", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      if (req.user?.role !== "Admin" && req.user?.role !== "HR") {
+        return res.status(403).json({ error: "Only admins and HR can approve leave requests" });
+      }
+
+      const leaveRequest = await storage.updateLeaveRequest(req.params.id, { 
+        status: "Approved",
+        approverId: req.user.id,
+        approvedAt: new Date()
+      });
+      
+      if (!leaveRequest) {
+        return res.status(404).json({ error: "Leave request not found" });
+      }
+      
+      res.json(leaveRequest);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to approve leave request" });
+    }
+  });
+
+  app.patch("/api/leave-requests/:id/reject", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      if (req.user?.role !== "Admin" && req.user?.role !== "HR") {
+        return res.status(403).json({ error: "Only admins and HR can reject leave requests" });
+      }
+
+      const leaveRequest = await storage.updateLeaveRequest(req.params.id, { 
+        status: "Rejected",
+        approverId: req.user.id,
+        approvedAt: new Date()
+      });
+      
+      if (!leaveRequest) {
+        return res.status(404).json({ error: "Leave request not found" });
+      }
+      
+      res.json(leaveRequest);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to reject leave request" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

@@ -13,6 +13,8 @@ export const taskStatusEnum = pgEnum("task_status", ["Pending", "In Progress", "
 export const taskPriorityEnum = pgEnum("task_priority", ["Low", "Medium", "High"]);
 export const expenseStatusEnum = pgEnum("expense_status", ["Pending", "Approved", "Rejected"]);
 export const employeeStatusEnum = pgEnum("employee_status", ["Active", "Inactive"]);
+export const leaveTypeEnum = pgEnum("leave_type", ["Sick Leave", "Casual Leave", "Earned Leave", "Unpaid Leave"]);
+export const leaveStatusEnum = pgEnum("leave_status", ["Pending", "Approved", "Rejected"]);
 
 // Users table
 export const users = pgTable("users", {
@@ -90,6 +92,20 @@ export const employees = pgTable("employees", {
   joiningDate: timestamp("joining_date").notNull(),
   department: text("department").notNull(),
   status: employeeStatusEnum("status").notNull().default("Active"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Leave Requests table
+export const leaveRequests = pgTable("leave_requests", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employeeId: varchar("employee_id").references(() => employees.id).notNull(),
+  leaveType: leaveTypeEnum("leave_type").notNull(),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  reason: text("reason").notNull(),
+  status: leaveStatusEnum("status").notNull().default("Pending"),
+  approverId: varchar("approver_id").references(() => users.id),
+  approvedAt: timestamp("approved_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -171,6 +187,12 @@ export const insertEmployeeSchema = createInsertSchema(employees).omit({
   createdAt: true,
 });
 
+export const insertLeaveRequestSchema = createInsertSchema(leaveRequests).omit({
+  id: true,
+  createdAt: true,
+  approvedAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -189,3 +211,6 @@ export type InsertExpense = z.infer<typeof insertExpenseSchema>;
 
 export type Employee = typeof employees.$inferSelect;
 export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
+
+export type LeaveRequest = typeof leaveRequests.$inferSelect;
+export type InsertLeaveRequest = z.infer<typeof insertLeaveRequestSchema>;
