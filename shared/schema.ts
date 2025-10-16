@@ -178,6 +178,19 @@ export const itAssets = pgTable("it_assets", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// Approval History table for multi-level approvals
+export const approvalHistory = pgTable("approval_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  entityType: text("entity_type").notNull(), // 'expense', 'leave_request', etc
+  entityId: varchar("entity_id").notNull(),
+  approverLevel: integer("approver_level").notNull(), // 1, 2, 3 for multi-level
+  approverId: varchar("approver_id").references(() => users.id).notNull(),
+  approverRole: text("approver_role"), // Manager, Director, CFO, etc
+  status: text("status").notNull(), // Pending, Approved, Rejected
+  comments: text("comments"),
+  actionDate: timestamp("action_date").defaultNow().notNull(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   assignedLeads: many(leads),
@@ -272,6 +285,11 @@ export const insertCustomerSchema = createInsertSchema(customers).omit({
   createdAt: true,
 });
 
+export const insertApprovalHistorySchema = createInsertSchema(approvalHistory).omit({
+  id: true,
+  actionDate: true,
+});
+
 export const insertProductSchema = createInsertSchema(products).omit({
   id: true,
   createdAt: true,
@@ -314,6 +332,9 @@ export type InsertAttendance = z.infer<typeof insertAttendanceSchema>;
 
 export type Customer = typeof customers.$inferSelect;
 export type InsertCustomer = z.infer<typeof insertCustomerSchema>;
+
+export type ApprovalHistory = typeof approvalHistory.$inferSelect;
+export type InsertApprovalHistory = z.infer<typeof insertApprovalHistorySchema>;
 
 export type Product = typeof products.$inferSelect;
 export type InsertProduct = z.infer<typeof insertProductSchema>;

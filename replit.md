@@ -8,6 +8,13 @@ The platform combines the enterprise capabilities of Salesforce and Zoho CRM wit
 
 ## Recent Changes (December 2024)
 
+### Data Import/Export Functionality ✅
+- **CSV Export**: Papa Parse integration for data export across all entities
+- **Export Buttons**: One-click CSV download on Customers and Leads pages (template for other entities)
+- **File Naming**: Automatic timestamped file names (e.g., customers_2024-12-16.csv)
+- **Success Feedback**: Toast notifications confirming successful exports
+- **Field Mapping**: Human-readable column headers with complete data export
+
 ### Master Data Management Module ✅
 - **Customers Module**: Complete CRUD implementation with grid card layout, contact info, company details, location tracking, and sales user assignment
 - **Database Schemas**: Created tables for Products, Vendors, and IT Assets (implementation pending)
