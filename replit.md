@@ -56,13 +56,15 @@ Preferred communication style: Simple, everyday language.
 - Migration system via drizzle-kit
 
 **Data Models:**
-The application manages six core entities:
+The application manages eight core entities:
 - **Users**: Authentication and role-based access (Admin, Sales, Support, HR)
 - **Leads**: Sales pipeline management with deal tracking and status progression
 - **Tickets**: Support ticket system with priority levels and assignment
 - **Tasks**: Task management with priority and status tracking
 - **Expenses**: Expense tracking with approval workflows
 - **Employees**: HR records with department and status management
+- **Leave Requests**: Leave management with approval workflow for Admin/HR roles
+- **Attendance**: Daily attendance tracking with check-in/out times and status monitoring
 
 **Storage Pattern:**
 - Repository pattern implementation via storage interface
