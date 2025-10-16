@@ -75,6 +75,8 @@ export default function Tickets() {
     defaultValues: {
       title: "",
       customerName: "",
+      customerEmail: "",
+      customerMobile: "",
       issueCategory: "",
       description: "",
       priority: "Medium" as const,
@@ -139,7 +141,7 @@ export default function Tickets() {
                   )}
                 />
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-3 gap-4">
                   <FormField
                     control={form.control}
                     name="customerName"
@@ -153,6 +155,35 @@ export default function Tickets() {
                       </FormItem>
                     )}
                   />
+                  <FormField
+                    control={form.control}
+                    name="customerEmail"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Customer Email</FormLabel>
+                        <FormControl>
+                          <Input {...field} type="email" placeholder="email@example.com" data-testid="input-customer-email" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="customerMobile"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Customer Mobile</FormLabel>
+                        <FormControl>
+                          <Input {...field} type="tel" placeholder="+1234567890" data-testid="input-customer-mobile" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
                     name="issueCategory"
