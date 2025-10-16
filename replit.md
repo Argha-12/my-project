@@ -8,6 +8,17 @@ The platform combines the enterprise capabilities of Salesforce and Zoho CRM wit
 
 ## Recent Changes (October 2025)
 
+### User Management System ✅
+- **Admin-Only Access**: User management restricted to Admin role with middleware protection
+- **User Hierarchy**: Added reportsTo field for organizational structure and manager relationships
+- **Enhanced User Schema**: New fields for status (Active/Inactive), department, phoneNumber, and manager
+- **Complete CRUD Operations**: Create, read, update, delete users with full API endpoints
+- **User Cards Display**: Grid layout showing user details, role badges, status indicators, and hierarchy
+- **Smart Form Handling**: Password optional on updates, role/status dropdowns, manager selection
+- **Sidebar Integration**: User Management link visible only to Admin users
+- **API Endpoints**: GET/POST/PATCH/DELETE /api/users (admin-protected)
+- **Status Management**: Active/Inactive user status tracking with visual badges
+
 ### Product/Service Categorization ✅
 - **16 IT-Specific Categories**: Added product/service field to tickets and leads with categories:
   - End point security, Email Security, EDR & XDR, Next Gen UTM, NAC, NMS, NDR
