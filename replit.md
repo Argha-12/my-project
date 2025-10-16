@@ -25,6 +25,25 @@ Preferred communication style: Simple, everyday language.
 - **Validation & Reporting**: Validates each customer, reports success count and any errors
 - **UI Buttons**: Download Sample CSV, Import CSV, Export CSV all available on customers page
 
+### Hierarchical Expense Approval System ✅
+- **Role-Based Visibility**: Expenses filtered by user role and hierarchy level
+  - **Admin & HR (Accounts Head)**: Full visibility to all expenses across organization
+  - **Super Admin**: Complete visibility and access to all expenses for tracking
+  - **Management**: Can see expenses from managers and executives in their hierarchy
+  - **Managers**: Can see expenses from their team members (lower hierarchy)
+  - **Executives**: Can only see their own expenses
+- **Hierarchical Approval Workflow**: Multi-level approval system based on organizational structure
+  - **Admin/HR**: Can approve/reject all expenses (accounts head function)
+  - **Super Admin**: Can approve/reject all expenses (oversight function)
+  - **Management**: Can approve/reject expenses from managers and executives below them
+  - **Managers**: Can approve/reject expenses from their team members
+- **Access Control**: Approval permissions enforce hierarchical boundaries - users can only approve expenses from subordinates
+- **API Endpoints**: 
+  - GET /api/expenses - Returns filtered expenses based on user's hierarchy and role
+  - PATCH /api/expenses/:id/approve - Approves expense with hierarchy validation
+  - PATCH /api/expenses/:id/reject - Rejects expense with hierarchy validation
+- **Helper Functions**: Uses getAccessibleUserIds() from server/hierarchy.ts for consistent access control
+
 ### Ticket Notifications (Partial) 🔄
 - **Schema Updated**: Added customerEmail and customerMobile fields to tickets table
 - **Form Enhanced**: Ticket creation form now includes customer email and mobile inputs

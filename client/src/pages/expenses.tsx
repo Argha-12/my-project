@@ -504,7 +504,12 @@ export default function Expenses() {
                     <p className="text-2xl font-bold font-serif text-primary" data-testid={`text-expense-amount-${expense.id}`}>
                       ₹{parseFloat(expense.amount).toLocaleString("en-IN")}
                     </p>
-                    {user?.role === "Admin" && expense.approvalStatus === "Pending" && (
+                    {(
+                      (user?.role === "Admin" || user?.role === "HR") ||
+                      user?.hierarchyLevel === "Super Admin" ||
+                      user?.hierarchyLevel === "Management" ||
+                      user?.hierarchyLevel === "Manager"
+                    ) && expense.approvalStatus === "Pending" && (
                       <div className="flex gap-2 mt-3 justify-end">
                         <Button
                           size="sm"
