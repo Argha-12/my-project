@@ -1,0 +1,191 @@
+import { sql } from "drizzle-orm";
+import { pgTable, text, varchar, timestamp, integer, decimal, pgEnum } from "drizzle-orm/pg-core";
+import { relations } from "drizzle-orm";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+// Enums
+export const userRoleEnum = pgEnum("user_role", ["Admin", "Sales", "Support", "HR"]);
+export const leadStatusEnum = pgEnum("lead_status", ["New", "Qualified", "Proposal", "Negotiation", "Won", "Lost"]);
+export const ticketPriorityEnum = pgEnum("ticket_priority", ["Low", "Medium", "High", "Critical"]);
+export const ticketStatusEnum = pgEnum("ticket_status", ["Open", "In Progress", "Resolved", "Closed"]);
+export const taskStatusEnum = pgEnum("task_status", ["Pending", "In Progress", "Completed"]);
+export const taskPriorityEnum = pgEnum("task_priority", ["Low", "Medium", "High"]);
+export const expenseStatusEnum = pgEnum("expense_status", ["Pending", "Approved", "Rejected"]);
+export const employeeStatusEnum = pgEnum("employee_status", ["Active", "Inactive"]);
+
+// Users table
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  username: text("username").notNull().unique(),
+  password: text("password").notNull(),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  role: userRoleEnum("role").notNull().default("Sales"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Leads table (combines leads and deals)
+export const leads = pgTable("leads", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  leadName: text("lead_name").notNull(),
+  company: text("company").notNull(),
+  contactEmail: text("contact_email").notNull(),
+  contactPhone: text("contact_phone"),
+  status: leadStatusEnum("status").notNull().default("New"),
+  assignedTo: varchar("assigned_to").references(() => users.id),
+  dealValue: decimal("deal_value", { precision: 12, scale: 2 }),
+  expectedClosure: timestamp("expected_closure"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Tickets table
+export const tickets = pgTable("tickets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  customerName: text("customer_name").notNull(),
+  issueCategory: text("issue_category").notNull(),
+  description: text("description").notNull(),
+  priority: ticketPriorityEnum("priority").notNull().default("Medium"),
+  assignedEngineer: varchar("assigned_engineer").references(() => users.id),
+  status: ticketStatusEnum("status").notNull().default("Open"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  resolvedAt: timestamp("resolved_at"),
+});
+
+// Tasks table
+export const tasks = pgTable("tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  description: text("description"),
+  assignedTo: varchar("assigned_to").references(() => users.id),
+  dueDate: timestamp("due_date"),
+  status: taskStatusEnum("status").notNull().default("Pending"),
+  priority: taskPriorityEnum("priority").notNull().default("Medium"),
+  relatedLeadId: varchar("related_lead_id").references(() => leads.id),
+  relatedTicketId: varchar("related_ticket_id").references(() => tickets.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Expenses table
+export const expenses = pgTable("expenses", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  category: text("category").notNull(),
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  description: text("description").notNull(),
+  requestedBy: varchar("requested_by").references(() => users.id).notNull(),
+  approvalStatus: expenseStatusEnum("approval_status").notNull().default("Pending"),
+  expenseDate: timestamp("expense_date").notNull(),
+  receipt: text("receipt"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Employees table
+export const employees = pgTable("employees", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  email: text("email").notNull().unique(),
+  role: text("role").notNull(),
+  designation: text("designation").notNull(),
+  joiningDate: timestamp("joining_date").notNull(),
+  department: text("department").notNull(),
+  status: employeeStatusEnum("status").notNull().default("Active"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Relations
+export const usersRelations = relations(users, ({ many }) => ({
+  assignedLeads: many(leads),
+  assignedTickets: many(tickets),
+  assignedTasks: many(tasks),
+  expenses: many(expenses),
+}));
+
+export const leadsRelations = relations(leads, ({ one, many }) => ({
+  assignedUser: one(users, {
+    fields: [leads.assignedTo],
+    references: [users.id],
+  }),
+  tasks: many(tasks),
+}));
+
+export const ticketsRelations = relations(tickets, ({ one, many }) => ({
+  assignedUser: one(users, {
+    fields: [tickets.assignedEngineer],
+    references: [users.id],
+  }),
+  tasks: many(tasks),
+}));
+
+export const tasksRelations = relations(tasks, ({ one }) => ({
+  assignedUser: one(users, {
+    fields: [tasks.assignedTo],
+    references: [users.id],
+  }),
+  relatedLead: one(leads, {
+    fields: [tasks.relatedLeadId],
+    references: [leads.id],
+  }),
+  relatedTicket: one(tickets, {
+    fields: [tasks.relatedTicketId],
+    references: [tickets.id],
+  }),
+}));
+
+export const expensesRelations = relations(expenses, ({ one }) => ({
+  requester: one(users, {
+    fields: [expenses.requestedBy],
+    references: [users.id],
+  }),
+}));
+
+// Insert schemas
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertLeadSchema = createInsertSchema(leads).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertTicketSchema = createInsertSchema(tickets).omit({
+  id: true,
+  createdAt: true,
+  resolvedAt: true,
+});
+
+export const insertTaskSchema = createInsertSchema(tasks).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertExpenseSchema = createInsertSchema(expenses).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertEmployeeSchema = createInsertSchema(employees).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Types
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
+
+export type Lead = typeof leads.$inferSelect;
+export type InsertLead = z.infer<typeof insertLeadSchema>;
+
+export type Ticket = typeof tickets.$inferSelect;
+export type InsertTicket = z.infer<typeof insertTicketSchema>;
+
+export type Task = typeof tasks.$inferSelect;
+export type InsertTask = z.infer<typeof insertTaskSchema>;
+
+export type Expense = typeof expenses.$inferSelect;
+export type InsertExpense = z.infer<typeof insertExpenseSchema>;
+
+export type Employee = typeof employees.$inferSelect;
+export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
