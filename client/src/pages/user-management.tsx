@@ -39,6 +39,7 @@ const userFormSchema = insertUserSchema.omit({ createdAt: true });
 
 const roles = ["Admin", "Sales", "Support", "HR"];
 const statuses = ["Active", "Inactive"];
+const hierarchyLevels = ["Executive", "Manager", "Management", "Super Admin"];
 
 export default function UserManagement() {
   const [open, setOpen] = useState(false);
@@ -58,6 +59,7 @@ export default function UserManagement() {
       email: "",
       role: "Sales" as const,
       status: "Active" as const,
+      hierarchyLevel: "" as any,
       department: "",
       phoneNumber: "",
       reportsTo: "",
@@ -125,6 +127,7 @@ export default function UserManagement() {
       email: user.email,
       role: user.role,
       status: user.status || "Active",
+      hierarchyLevel: user.hierarchyLevel || "" as any,
       department: user.department || "",
       phoneNumber: user.phoneNumber || "",
       reportsTo: user.reportsTo || "",
@@ -283,6 +286,37 @@ export default function UserManagement() {
                   />
                 </div>
 
+                {(form.watch("role") === "Sales" || form.watch("role") === "Support") && (
+                  <FormField
+                    control={form.control}
+                    name="hierarchyLevel"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Hierarchy Level</FormLabel>
+                        <Select 
+                          onValueChange={(value) => field.onChange(value === "none" ? "" : value)} 
+                          value={field.value || "none"}
+                        >
+                          <FormControl>
+                            <SelectTrigger data-testid="select-hierarchy-level">
+                              <SelectValue placeholder="Select hierarchy level" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">None</SelectItem>
+                            {hierarchyLevels.map((level) => (
+                              <SelectItem key={level} value={level}>
+                                {level}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
@@ -418,11 +452,16 @@ export default function UserManagement() {
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <Badge variant="outline">{user.role}</Badge>
                     <Badge variant={user.status === "Active" ? "default" : "secondary"}>
                       {user.status || "Active"}
                     </Badge>
+                    {user.hierarchyLevel && (
+                      <Badge variant="outline" className="bg-purple-50 dark:bg-purple-950 border-purple-200 dark:border-purple-800">
+                        {user.hierarchyLevel}
+                      </Badge>
+                    )}
                   </div>
                   <div className="text-sm text-muted-foreground space-y-1">
                     <p>{user.email}</p>
