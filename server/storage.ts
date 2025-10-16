@@ -1,6 +1,6 @@
 // Referenced from blueprint:javascript_database integration
 import { 
-  users, leads, tickets, tasks, expenses, employees, leaveRequests, attendance,
+  users, leads, tickets, tasks, expenses, employees, leaveRequests, attendance, customers,
   type User, type InsertUser,
   type Lead, type InsertLead,
   type Ticket, type InsertTicket,
@@ -8,7 +8,8 @@ import {
   type Expense, type InsertExpense,
   type Employee, type InsertEmployee,
   type LeaveRequest, type InsertLeaveRequest,
-  type Attendance, type InsertAttendance
+  type Attendance, type InsertAttendance,
+  type Customer, type InsertCustomer
 } from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -68,6 +69,13 @@ export interface IStorage {
   createAttendance(attendance: InsertAttendance): Promise<Attendance>;
   updateAttendance(id: string, attendance: Partial<InsertAttendance>): Promise<Attendance | undefined>;
   deleteAttendance(id: string): Promise<void>;
+  
+  // Customers
+  getCustomer(id: string): Promise<Customer | undefined>;
+  getAllCustomers(): Promise<Customer[]>;
+  createCustomer(customer: InsertCustomer): Promise<Customer>;
+  updateCustomer(id: string, customer: Partial<InsertCustomer>): Promise<Customer | undefined>;
+  deleteCustomer(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -309,6 +317,37 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAttendance(id: string): Promise<void> {
     await db.delete(attendance).where(eq(attendance.id, id));
+  }
+
+  // Customers
+  async getCustomer(id: string): Promise<Customer | undefined> {
+    const [customer] = await db.select().from(customers).where(eq(customers.id, id));
+    return customer || undefined;
+  }
+
+  async getAllCustomers(): Promise<Customer[]> {
+    return await db.select().from(customers);
+  }
+
+  async createCustomer(insertCustomer: InsertCustomer): Promise<Customer> {
+    const [customer] = await db
+      .insert(customers)
+      .values(insertCustomer)
+      .returning();
+    return customer;
+  }
+
+  async updateCustomer(id: string, updateData: Partial<InsertCustomer>): Promise<Customer | undefined> {
+    const [customer] = await db
+      .update(customers)
+      .set(updateData)
+      .where(eq(customers.id, id))
+      .returning();
+    return customer || undefined;
+  }
+
+  async deleteCustomer(id: string): Promise<void> {
+    await db.delete(customers).where(eq(customers.id, id));
   }
 }
 

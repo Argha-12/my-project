@@ -16,6 +16,7 @@ export const employeeStatusEnum = pgEnum("employee_status", ["Active", "Inactive
 export const leaveTypeEnum = pgEnum("leave_type", ["Sick Leave", "Casual Leave", "Earned Leave", "Unpaid Leave"]);
 export const leaveStatusEnum = pgEnum("leave_status", ["Pending", "Approved", "Rejected"]);
 export const attendanceStatusEnum = pgEnum("attendance_status", ["Present", "Absent", "Half Day", "Late", "On Leave"]);
+export const assetStatusEnum = pgEnum("asset_status", ["Active", "Maintenance", "Retired", "Disposed"]);
 
 // Users table
 export const users = pgTable("users", {
@@ -123,6 +124,60 @@ export const attendance = pgTable("attendance", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// Customers table
+export const customers = pgTable("customers", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  company: text("company").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  address: text("address"),
+  city: text("city"),
+  country: text("country"),
+  assignedTo: varchar("assigned_to").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Products table
+export const products = pgTable("products", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  description: text("description"),
+  category: text("category").notNull(),
+  sku: text("sku").notNull().unique(),
+  price: decimal("price", { precision: 10, scale: 2 }).notNull(),
+  stock: integer("stock").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Vendors table
+export const vendors = pgTable("vendors", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  contactPerson: text("contact_person").notNull(),
+  email: text("email").notNull(),
+  phone: text("phone"),
+  address: text("address"),
+  category: text("category").notNull(),
+  paymentTerms: text("payment_terms"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// IT Assets table
+export const itAssets = pgTable("it_assets", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  assetName: text("asset_name").notNull(),
+  assetType: text("asset_type").notNull(),
+  serialNumber: text("serial_number").notNull().unique(),
+  purchaseDate: timestamp("purchase_date").notNull(),
+  warrantyExpiry: timestamp("warranty_expiry"),
+  assignedTo: varchar("assigned_to").references(() => employees.id),
+  status: assetStatusEnum("status").notNull().default("Active"),
+  location: text("location"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   assignedLeads: many(leads),
@@ -212,6 +267,26 @@ export const insertAttendanceSchema = createInsertSchema(attendance).omit({
   createdAt: true,
 });
 
+export const insertCustomerSchema = createInsertSchema(customers).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertProductSchema = createInsertSchema(products).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertVendorSchema = createInsertSchema(vendors).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertITAssetSchema = createInsertSchema(itAssets).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -236,3 +311,15 @@ export type InsertLeaveRequest = z.infer<typeof insertLeaveRequestSchema>;
 
 export type Attendance = typeof attendance.$inferSelect;
 export type InsertAttendance = z.infer<typeof insertAttendanceSchema>;
+
+export type Customer = typeof customers.$inferSelect;
+export type InsertCustomer = z.infer<typeof insertCustomerSchema>;
+
+export type Product = typeof products.$inferSelect;
+export type InsertProduct = z.infer<typeof insertProductSchema>;
+
+export type Vendor = typeof vendors.$inferSelect;
+export type InsertVendor = z.infer<typeof insertVendorSchema>;
+
+export type ITAsset = typeof itAssets.$inferSelect;
+export type InsertITAsset = z.infer<typeof insertITAssetSchema>;

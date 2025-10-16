@@ -8,7 +8,8 @@ import {
   insertTaskSchema, 
   insertExpenseSchema, 
   insertEmployeeSchema,
-  insertAttendanceSchema
+  insertAttendanceSchema,
+  insertCustomerSchema
 } from "@shared/schema";
 import { 
   generateToken, 
@@ -602,6 +603,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete attendance record" });
+    }
+  });
+
+  // Customer routes
+  app.get("/api/customers", authMiddleware, async (_req, res) => {
+    try {
+      const customers = await storage.getAllCustomers();
+      res.json(customers);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch customers" });
+    }
+  });
+
+  app.get("/api/customers/:id", authMiddleware, async (req, res) => {
+    try {
+      const customer = await storage.getCustomer(req.params.id);
+      if (!customer) {
+        return res.status(404).json({ error: "Customer not found" });
+      }
+      res.json(customer);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch customer" });
+    }
+  });
+
+  app.post("/api/customers", authMiddleware, async (req, res) => {
+    try {
+      const validated = insertCustomerSchema.parse(req.body);
+      const customer = await storage.createCustomer(validated);
+      res.status(201).json(customer);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid customer data" });
+    }
+  });
+
+  app.patch("/api/customers/:id", authMiddleware, async (req, res) => {
+    try {
+      const customer = await storage.updateCustomer(req.params.id, req.body);
+      if (!customer) {
+        return res.status(404).json({ error: "Customer not found" });
+      }
+      res.json(customer);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update customer" });
+    }
+  });
+
+  app.delete("/api/customers/:id", authMiddleware, async (req, res) => {
+    try {
+      await storage.deleteCustomer(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete customer" });
     }
   });
 
