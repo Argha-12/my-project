@@ -96,7 +96,7 @@ export default function AnalyticsPage() {
       'Product/Service': ticket.productService || 'Not specified',
       'Assigned To': ticket.assignedEngineer || 'Unassigned',
       'Created Date': new Date(ticket.createdAt).toLocaleDateString(),
-      'Resolution Date': ticket.resolutionDate ? new Date(ticket.resolutionDate).toLocaleDateString() : 'Not resolved',
+      'Resolution Date': ticket.resolvedAt ? new Date(ticket.resolvedAt).toLocaleDateString() : 'Not resolved',
     }));
 
     const periodLabel = timePeriod === 'all' ? 'All_Time' : timePeriod.charAt(0).toUpperCase() + timePeriod.slice(1);
