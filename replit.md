@@ -8,6 +8,25 @@ The platform combines the enterprise capabilities of Salesforce and Zoho CRM wit
 
 ## Recent Changes (October 2025)
 
+### Product/Service Categorization ✅
+- **16 IT-Specific Categories**: Added product/service field to tickets and leads with categories:
+  - End point security, Email Security, EDR & XDR, Next Gen UTM, NAC, NMS, NDR
+  - IT & OT Security, SIEM & SORE, Google, AWS, Azure & M 365
+  - Software, Email & Colaboration, Audio Visual Solution, Web & Application
+- **Form Integration**: Product/Service dropdown added to ticket and lead creation forms
+- **Display Enhancement**: Selected product/service shown on ticket and lead cards
+- **Database Schema**: productService field added as optional text field to both tables
+
+### Analytics Export & Alert System ✅
+- **Advanced Export Reports**:
+  - Sales Report: Exports closed/lost/open deals, proposals, expected closure dates with product/service tracking
+  - Support Report: Exports all ticket data with priority, status, resolution dates, and product/service
+  - Priority Report: Summary of L1 (Low), L2 (Medium), L3 (High/Critical) tickets with open/closed counts
+- **Time Period Filtering**: Weekly, Monthly, Quarterly, and Yearly filters for all exports
+- **Unattended Ticket Alert**: Automatic detection and red alert banner for tickets unattended beyond 24 hours
+- **Visual Alert System**: Bell icon, count badge, and list of unattended ticket titles
+- **Smart Detection**: Only alerts for Open/In Progress tickets, excludes Resolved/Closed
+
 ### Support Ticket Tracking for Customers ✅
 - **Customer-Ticket Linking**: Added `customerId` foreign key to tickets table
 - **Support History Dialog**: Each customer card now has a "Support History" button
