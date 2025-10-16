@@ -138,10 +138,12 @@ export default function UserManagement() {
     }
   };
 
-  const handleDialogClose = () => {
-    setOpen(false);
-    setEditingUser(null);
-    form.reset();
+  const handleDialogChange = (isOpen: boolean) => {
+    setOpen(isOpen);
+    if (!isOpen) {
+      setEditingUser(null);
+      form.reset();
+    }
   };
 
   return (
@@ -153,7 +155,7 @@ export default function UserManagement() {
           </h1>
           <p className="text-muted-foreground mt-2">Manage system users and hierarchy</p>
         </div>
-        <Dialog open={open} onOpenChange={handleDialogClose}>
+        <Dialog open={open} onOpenChange={handleDialogChange}>
           <DialogTrigger asChild>
             <Button className="gap-2" data-testid="button-add-user">
               <Plus className="h-4 w-4" />
@@ -316,14 +318,17 @@ export default function UserManagement() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Reports To (Optional)</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || ""}>
+                      <Select 
+                        onValueChange={(value) => field.onChange(value === "none" ? "" : value)} 
+                        value={field.value || "none"}
+                      >
                         <FormControl>
                           <SelectTrigger data-testid="select-reports-to">
                             <SelectValue placeholder="Select manager" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="">None</SelectItem>
+                          <SelectItem value="none">None</SelectItem>
                           {users
                             ?.filter((u) => u.id !== editingUser?.id)
                             .map((user) => (
@@ -342,7 +347,7 @@ export default function UserManagement() {
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={handleDialogClose}
+                    onClick={() => handleDialogChange(false)}
                     data-testid="button-cancel"
                   >
                     Cancel
