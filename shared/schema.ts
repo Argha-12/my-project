@@ -12,6 +12,7 @@ export const ticketStatusEnum = pgEnum("ticket_status", ["Open", "In Progress", 
 export const taskStatusEnum = pgEnum("task_status", ["Pending", "In Progress", "Completed"]);
 export const taskPriorityEnum = pgEnum("task_priority", ["Low", "Medium", "High"]);
 export const expenseStatusEnum = pgEnum("expense_status", ["Pending", "Approved", "Rejected"]);
+export const travelTypeEnum = pgEnum("travel_type", ["Local", "Outstation (>50 km)"]);
 export const employeeStatusEnum = pgEnum("employee_status", ["Active", "Inactive"]);
 export const leaveTypeEnum = pgEnum("leave_type", ["Sick Leave", "Casual Leave", "Earned Leave", "Unpaid Leave"]);
 export const leaveStatusEnum = pgEnum("leave_status", ["Pending", "Approved", "Rejected"]);
@@ -81,6 +82,14 @@ export const expenses = pgTable("expenses", {
   approvalStatus: expenseStatusEnum("approval_status").notNull().default("Pending"),
   expenseDate: timestamp("expense_date").notNull(),
   receipt: text("receipt"),
+  // Travel Allowance fields
+  travelType: travelTypeEnum("travel_type"),
+  fooding: decimal("fooding", { precision: 10, scale: 2 }),
+  lodging: decimal("lodging", { precision: 10, scale: 2 }),
+  rentCar: decimal("rent_car", { precision: 10, scale: 2 }),
+  perKmRate: decimal("per_km_rate", { precision: 10, scale: 2 }),
+  distanceKm: decimal("distance_km", { precision: 10, scale: 2 }),
+  miscellaneous: decimal("miscellaneous", { precision: 10, scale: 2 }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -314,6 +323,17 @@ export const insertTaskSchema = createInsertSchema(tasks).omit({
 export const insertExpenseSchema = createInsertSchema(expenses).omit({
   id: true,
   createdAt: true,
+}).extend({
+  // Accept date strings and coerce to Date
+  expenseDate: z.union([z.date(), z.string()]).transform(val => typeof val === 'string' ? new Date(val) : val),
+  // Make travel fields explicitly optional and handle empty strings
+  travelType: z.enum(["Local", "Outstation (>50 km)"]).optional().nullable(),
+  fooding: z.union([z.string(), z.number()]).optional().nullable().transform(val => val === "" || val === null ? null : val),
+  lodging: z.union([z.string(), z.number()]).optional().nullable().transform(val => val === "" || val === null ? null : val),
+  rentCar: z.union([z.string(), z.number()]).optional().nullable().transform(val => val === "" || val === null ? null : val),
+  perKmRate: z.union([z.string(), z.number()]).optional().nullable().transform(val => val === "" || val === null ? null : val),
+  distanceKm: z.union([z.string(), z.number()]).optional().nullable().transform(val => val === "" || val === null ? null : val),
+  miscellaneous: z.union([z.string(), z.number()]).optional().nullable().transform(val => val === "" || val === null ? null : val),
 });
 
 export const insertEmployeeSchema = createInsertSchema(employees).omit({

@@ -330,7 +330,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const expense = await storage.createExpense(validated);
       res.status(201).json(expense);
     } catch (error) {
-      res.status(400).json({ error: "Invalid expense data" });
+      console.error("Expense validation error:", error);
+      res.status(400).json({ error: "Invalid expense data", details: error instanceof Error ? error.message : String(error) });
     }
   });
 

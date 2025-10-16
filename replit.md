@@ -6,6 +6,21 @@ SmartCRM is a next-generation SaaS CRM platform specifically designed for IT Sys
 
 The platform combines the enterprise capabilities of Salesforce and Zoho CRM with a design aesthetic inspired by Linear's clean data tables and Notion's intuitive navigation. It features real-time data synchronization, role-based access control, advanced analytics with visualizations, and a responsive interface that works seamlessly across devices.
 
+## Recent Changes (October 2025)
+
+### Travel Allowance in Expenses Module ✅
+- **Two Travel Types**: Local and Outstation (>50 km from office)
+- **Detailed Expense Fields**:
+  - Fooding expenses
+  - Lodging expenses
+  - Rent car charges
+  - Per km rate with distance tracking
+  - Miscellaneous expenses
+- **Smart UI**: Travel fields appear only when "Travel" category is selected
+- **Breakdown Display**: Expense cards show itemized travel allowance breakdown with distance calculations
+- **Schema Updates**: Enhanced expenses table with 7 new travel-specific fields
+- **Validation**: Zod schema handles date strings, empty values, and optional travel fields
+
 ## Recent Changes (December 2024)
 
 ### Data Import/Export Functionality ✅
