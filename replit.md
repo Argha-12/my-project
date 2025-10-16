@@ -2,9 +2,35 @@
 
 ## Overview
 
-SmartCRM is a next-generation SaaS CRM platform specifically designed for IT System Integrators. The application streamlines Sales, Support, HR, and Operations management through a modern, enterprise-grade web interface. Built as a full-stack TypeScript application, it provides comprehensive tools for managing leads, support tickets, tasks, expenses, and employee records.
+SmartCRM is a next-generation SaaS CRM platform specifically designed for IT System Integrators. The application streamlines Sales, Support, HR, and Operations management through a modern, enterprise-grade web interface. Built as a full-stack TypeScript application, it provides comprehensive tools for managing leads, support tickets, tasks, expenses, employee records, and master data (customers, products, vendors, IT assets).
 
-The platform combines the enterprise capabilities of Salesforce and Zoho CRM with a design aesthetic inspired by Linear's clean data tables and Notion's intuitive navigation. It features real-time data synchronization, role-based access control, and a responsive interface that works seamlessly across devices.
+The platform combines the enterprise capabilities of Salesforce and Zoho CRM with a design aesthetic inspired by Linear's clean data tables and Notion's intuitive navigation. It features real-time data synchronization, role-based access control, advanced analytics with visualizations, and a responsive interface that works seamlessly across devices.
+
+## Recent Changes (December 2024)
+
+### Master Data Management Module ✅
+- **Customers Module**: Complete CRUD implementation with grid card layout, contact info, company details, location tracking, and sales user assignment
+- **Database Schemas**: Created tables for Products, Vendors, and IT Assets (implementation pending)
+- **API Routes**: RESTful endpoints for customer management (GET/POST/PATCH/DELETE /api/customers)
+- **UI Design**: Card-based grid layout with icons, delete functionality, and assigned user display
+- **Test Data**: Seeded 3+ test customers for demonstration
+
+### Advanced Analytics Dashboard ✅
+- **KPI Cards**: Revenue, conversion rate, active tickets, total expenses with trend indicators
+- **Visualizations**: Recharts implementation for sales pipeline, ticket distribution, task status, and expense categories
+- **Real-time Data**: Live metrics from actual database records
+- **Responsive Design**: Mobile-friendly charts with tooltips and legends
+
+### HR Attendance Tracking ✅
+- **Schema**: Employee attendance with check-in/out times, status (Present/Absent/Late/Half Day/On Leave)
+- **Metrics Dashboard**: Today's attendance, late arrivals, absences, on-leave count
+- **CRUD Operations**: Add, edit, delete attendance records with date/time handling
+- **UI**: Grid layout with status badges, time displays, and employee info
+
+### Previous Modules Completed
+- **Authentication System**: JWT-based login/register with bcrypt, protected routes, session management
+- **Leave Management**: Leave requests with approval workflow for Admin/HR roles
+- **Approval Workflows**: Expense approval/rejection with status tracking and role-based access
 
 ## User Preferences
 
@@ -56,7 +82,7 @@ Preferred communication style: Simple, everyday language.
 - Migration system via drizzle-kit
 
 **Data Models:**
-The application manages eight core entities:
+The application manages twelve core entities:
 - **Users**: Authentication and role-based access (Admin, Sales, Support, HR)
 - **Leads**: Sales pipeline management with deal tracking and status progression
 - **Tickets**: Support ticket system with priority levels and assignment
@@ -65,6 +91,10 @@ The application manages eight core entities:
 - **Employees**: HR records with department and status management
 - **Leave Requests**: Leave management with approval workflow for Admin/HR roles
 - **Attendance**: Daily attendance tracking with check-in/out times and status monitoring
+- **Customers**: Master data for customer contacts with company info, location, and sales assignment
+- **Products**: Product catalog with SKU, category, pricing, and inventory tracking (schema ready)
+- **Vendors**: Vendor/supplier management with contact info and contract tracking (schema ready)
+- **IT Assets**: IT infrastructure asset tracking with assignment and warranty management (schema ready)
 
 **Storage Pattern:**
 - Repository pattern implementation via storage interface
