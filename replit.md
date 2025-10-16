@@ -8,6 +8,15 @@ The platform combines the enterprise capabilities of Salesforce and Zoho CRM wit
 
 ## Recent Changes (October 2025)
 
+### Support Ticket Tracking for Customers ✅
+- **Customer-Ticket Linking**: Added `customerId` foreign key to tickets table
+- **Support History Dialog**: Each customer card now has a "Support History" button
+- **Date-wise Tracking**: Tickets displayed chronologically (newest first) with formatted dates
+- **Detailed Ticket View**: Shows priority/status badges, category, description, assigned engineer, and resolution date
+- **API Endpoint**: `GET /api/customers/:id/tickets` returns all tickets for a customer
+- **Lazy Loading**: Support history fetched only when dialog is opened
+- **Empty State**: Clear messaging when no tickets exist for a customer
+
 ### Travel Allowance in Expenses Module ✅
 - **Two Travel Types**: Local and Outstation (>50 km from office)
 - **Detailed Expense Fields**:

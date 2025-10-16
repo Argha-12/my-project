@@ -40,11 +40,6 @@ function SupportHistoryDialog({ customer, users }: { customer: Customer; users: 
 
   const { data: tickets, isLoading } = useQuery<Ticket[]>({
     queryKey: ["/api/customers", customer.id, "tickets"],
-    queryFn: async () => {
-      const response = await fetch(`/api/customers/${customer.id}/tickets`);
-      if (!response.ok) throw new Error("Failed to fetch support history");
-      return response.json();
-    },
     enabled: isOpen,
   });
 
