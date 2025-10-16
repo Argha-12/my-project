@@ -20,6 +20,7 @@ import {
   adminMiddleware,
   type AuthRequest 
 } from "./auth";
+import { getAccessibleUserIds } from "./hierarchy";
 import { z } from "zod";
 
 const loginSchema = z.object({
@@ -351,10 +352,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Expenses routes
-  app.get("/api/expenses", authMiddleware, async (_req, res) => {
+  app.get("/api/expenses", authMiddleware, async (req: AuthRequest, res) => {
     try {
-      const expenses = await storage.getAllExpenses();
-      res.json(expenses);
+      const currentUser = req.user;
+      if (!currentUser) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      const allExpenses = await storage.getAllExpenses();
+      
+      // Admin, HR, and Super Admin see all expenses
+      if (currentUser.role === "Admin" || currentUser.role === "HR" || currentUser.hierarchyLevel === "Super Admin") {
+        return res.json(allExpenses);
+      }
+
+      // Get all users to determine accessible expense scope
+      const allUsers = await storage.getAllUsers();
+      const accessibleUserIds = getAccessibleUserIds(currentUser, allUsers);
+      
+      // Filter expenses to only those from accessible users
+      const filteredExpenses = allExpenses.filter(expense => 
+        accessibleUserIds.includes(expense.requestedBy)
+      );
+      
+      res.json(filteredExpenses);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch expenses" });
     }
@@ -406,15 +427,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/expenses/:id/approve", authMiddleware, async (req: AuthRequest, res) => {
     try {
-      if (req.user?.role !== "Admin") {
-        return res.status(403).json({ error: "Only admins can approve expenses" });
+      const currentUser = req.user;
+      if (!currentUser) {
+        return res.status(401).json({ error: "Unauthorized" });
       }
 
-      const expense = await storage.updateExpense(req.params.id, { 
+      // Get the expense to check who requested it
+      const expense = await storage.getExpense(req.params.id);
+      if (!expense) {
+        return res.status(404).json({ error: "Expense not found" });
+      }
+
+      // Check approval permissions
+      const canApprove = currentUser.role === "Admin" || 
+                         currentUser.role === "HR" || 
+                         currentUser.hierarchyLevel === "Super Admin" ||
+                         currentUser.hierarchyLevel === "Management" ||
+                         currentUser.hierarchyLevel === "Manager";
+
+      if (!canApprove) {
+        return res.status(403).json({ error: "You don't have permission to approve expenses" });
+      }
+
+      // Verify the approver has access to this expense (hierarchical check)
+      const allUsers = await storage.getAllUsers();
+      const accessibleUserIds = getAccessibleUserIds(currentUser, allUsers);
+      
+      if (!accessibleUserIds.includes(expense.requestedBy)) {
+        return res.status(403).json({ error: "You don't have permission to approve this expense" });
+      }
+
+      const updatedExpense = await storage.updateExpense(req.params.id, { 
         approvalStatus: "Approved" 
       });
       
-      if (!expense) {
+      if (!updatedExpense) {
         return res.status(404).json({ error: "Expense not found" });
       }
       
@@ -426,15 +473,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/expenses/:id/reject", authMiddleware, async (req: AuthRequest, res) => {
     try {
-      if (req.user?.role !== "Admin") {
-        return res.status(403).json({ error: "Only admins can reject expenses" });
+      const currentUser = req.user;
+      if (!currentUser) {
+        return res.status(401).json({ error: "Unauthorized" });
       }
 
-      const expense = await storage.updateExpense(req.params.id, { 
+      // Get the expense to check who requested it
+      const expense = await storage.getExpense(req.params.id);
+      if (!expense) {
+        return res.status(404).json({ error: "Expense not found" });
+      }
+
+      // Check approval permissions
+      const canReject = currentUser.role === "Admin" || 
+                        currentUser.role === "HR" || 
+                        currentUser.hierarchyLevel === "Super Admin" ||
+                        currentUser.hierarchyLevel === "Management" ||
+                        currentUser.hierarchyLevel === "Manager";
+
+      if (!canReject) {
+        return res.status(403).json({ error: "You don't have permission to reject expenses" });
+      }
+
+      // Verify the approver has access to this expense (hierarchical check)
+      const allUsers = await storage.getAllUsers();
+      const accessibleUserIds = getAccessibleUserIds(currentUser, allUsers);
+      
+      if (!accessibleUserIds.includes(expense.requestedBy)) {
+        return res.status(403).json({ error: "You don't have permission to reject this expense" });
+      }
+
+      const updatedExpense = await storage.updateExpense(req.params.id, { 
         approvalStatus: "Rejected" 
       });
       
-      if (!expense) {
+      if (!updatedExpense) {
         return res.status(404).json({ error: "Expense not found" });
       }
       
