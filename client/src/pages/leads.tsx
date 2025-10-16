@@ -120,14 +120,16 @@ export default function Leads() {
 
   const bulkImportMutation = useMutation({
     mutationFn: (data: any[]) => apiRequest("POST", "/api/leads/bulk-import", data),
-    onSuccess: (data: any) => {
+    onSuccess: (response: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+      const successCount = response?.success ?? 0;
+      const failedCount = response?.failed ?? 0;
       toast({ 
         title: "Import Complete", 
-        description: `Successfully imported ${data.success} leads. Failed: ${data.failed}` 
+        description: `Successfully imported ${successCount} leads. Failed: ${failedCount}` 
       });
-      if (data.errors && data.errors.length > 0) {
-        console.error("Import errors:", data.errors);
+      if (response?.errors && response.errors.length > 0) {
+        console.error("Import errors:", response.errors);
       }
     },
     onError: () => {
