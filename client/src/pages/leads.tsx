@@ -78,7 +78,12 @@ export default function Leads() {
   });
 
   const onSubmit = (data: any) => {
-    createMutation.mutate(data);
+    const cleanedData = {
+      ...data,
+      assignedTo: data.assignedTo || null,
+      contactPhone: data.contactPhone || null,
+    };
+    createMutation.mutate(cleanedData);
   };
 
   const leadsByStatus = leadStatuses.reduce((acc, status) => {

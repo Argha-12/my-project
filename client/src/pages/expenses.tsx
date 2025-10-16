@@ -78,7 +78,11 @@ export default function Expenses() {
   });
 
   const onSubmit = (data: any) => {
-    createMutation.mutate(data);
+    const cleanedData = {
+      ...data,
+      receipt: data.receipt || null,
+    };
+    createMutation.mutate(cleanedData);
   };
 
   const totalExpenses = expenses?.reduce((sum, exp) => sum + parseFloat(exp.amount), 0) || 0;

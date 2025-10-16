@@ -79,7 +79,11 @@ export default function Tickets() {
   });
 
   const onSubmit = (data: any) => {
-    createMutation.mutate(data);
+    const cleanedData = {
+      ...data,
+      assignedEngineer: data.assignedEngineer || null,
+    };
+    createMutation.mutate(cleanedData);
   };
 
   return (

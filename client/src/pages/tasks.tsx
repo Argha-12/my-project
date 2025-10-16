@@ -88,7 +88,14 @@ export default function Tasks() {
   });
 
   const onSubmit = (data: any) => {
-    createMutation.mutate(data);
+    const cleanedData = {
+      ...data,
+      assignedTo: data.assignedTo || null,
+      description: data.description || null,
+      relatedLeadId: data.relatedLeadId || null,
+      relatedTicketId: data.relatedTicketId || null,
+    };
+    createMutation.mutate(cleanedData);
   };
 
   const toggleTaskStatus = (task: Task) => {

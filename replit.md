@@ -1,0 +1,173 @@
+# SmartCRM - IT System Integrator CRM Platform
+
+## Overview
+
+SmartCRM is a next-generation SaaS CRM platform specifically designed for IT System Integrators. The application streamlines Sales, Support, HR, and Operations management through a modern, enterprise-grade web interface. Built as a full-stack TypeScript application, it provides comprehensive tools for managing leads, support tickets, tasks, expenses, and employee records.
+
+The platform combines the enterprise capabilities of Salesforce and Zoho CRM with a design aesthetic inspired by Linear's clean data tables and Notion's intuitive navigation. It features real-time data synchronization, role-based access control, and a responsive interface that works seamlessly across devices.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Framework & Build System:**
+- React 18 with TypeScript for type-safe component development
+- Vite as the build tool and development server for fast HMR and optimized production builds
+- Wouter for lightweight client-side routing
+- Single Page Application (SPA) architecture with code splitting
+
+**State Management & Data Fetching:**
+- TanStack Query (React Query) v5 for server state management
+- Custom query client configuration with optimistic updates and cache invalidation
+- RESTful API integration with automatic error handling and retry logic
+- Stale-while-revalidate caching strategy for improved performance
+
+**UI Component System:**
+- Shadcn/ui component library built on Radix UI primitives
+- Tailwind CSS for utility-first styling with custom design system
+- Custom theming with light/dark mode support
+- Design system based on Zoho-inspired pastel gradients and modern SaaS aesthetics
+- Typography: Inter for body/UI elements, Plus Jakarta Sans for headings
+- Comprehensive component library including forms, dialogs, data tables, and navigation
+
+**Form Management:**
+- React Hook Form for performant form handling
+- Zod schema validation integrated via @hookform/resolvers
+- Shared validation schemas between frontend and backend
+- Type-safe form inputs with automatic error handling
+
+### Backend Architecture
+
+**Server Framework:**
+- Express.js with TypeScript for type-safe API development
+- RESTful API design with consistent JSON responses
+- Middleware-based request processing pipeline
+- Custom error handling and logging middleware
+
+**Database Layer:**
+- Drizzle ORM for type-safe database operations
+- PostgreSQL via Neon serverless database
+- WebSocket connection pooling for serverless environments
+- Schema-first development with automatic type generation
+- Migration system via drizzle-kit
+
+**Data Models:**
+The application manages six core entities:
+- **Users**: Authentication and role-based access (Admin, Sales, Support, HR)
+- **Leads**: Sales pipeline management with deal tracking and status progression
+- **Tickets**: Support ticket system with priority levels and assignment
+- **Tasks**: Task management with priority and status tracking
+- **Expenses**: Expense tracking with approval workflows
+- **Employees**: HR records with department and status management
+
+**Storage Pattern:**
+- Repository pattern implementation via storage interface
+- Abstraction layer separating database operations from business logic
+- CRUD operations for all entities with type-safe return values
+- Shared TypeScript types between client and server via @shared module
+
+### Design System & Theming
+
+**Color System:**
+- HSL-based color palette for precise color manipulation
+- Separate light and dark mode color variables
+- Semantic color naming (primary, secondary, destructive, muted, accent)
+- Gradient overlays for visual hierarchy (indigo-purple-pink gradients)
+- Status-specific colors for badges (leads, tickets, tasks, approvals)
+
+**Component Patterns:**
+- Elevation system using transparent overlays (hover-elevate, active-elevate-2)
+- Consistent border radius system (lg: 9px, md: 6px, sm: 3px)
+- Shadow system for depth perception
+- Responsive spacing and typography scale
+
+**Accessibility:**
+- ARIA labels and roles throughout
+- Keyboard navigation support
+- Focus visible states on interactive elements
+- Screen reader optimized component structure
+
+### Build & Deployment
+
+**Development Environment:**
+- Hot module replacement via Vite
+- TypeScript strict mode enabled
+- Path aliases for clean imports (@/, @shared/, @assets/)
+- Incremental compilation for faster rebuilds
+
+**Production Build:**
+- Client: Vite bundle optimization with code splitting
+- Server: esbuild bundling with external package handling
+- ESM module format throughout
+- Static asset optimization and caching
+
+**Environment Configuration:**
+- Environment-based configuration (NODE_ENV)
+- Database URL injection via environment variables
+- Separate development and production settings
+
+## External Dependencies
+
+### Core Infrastructure
+
+**Database:**
+- Neon PostgreSQL serverless database
+- WebSocket-based connection via @neondatabase/serverless
+- Connection pooling for scalability
+- Drizzle ORM for schema management and queries
+
+**Development Tools:**
+- Replit-specific plugins for runtime error overlays and development banners
+- Cartographer for enhanced development experience
+- TypeScript compiler with strict type checking
+
+### UI & Component Libraries
+
+**Radix UI Primitives:**
+Comprehensive set of headless UI components including:
+- Dialog, Popover, Dropdown Menu, Context Menu
+- Accordion, Tabs, Navigation Menu
+- Form elements: Select, Checkbox, Radio Group, Switch, Slider
+- Feedback: Toast, Alert Dialog, Hover Card, Tooltip
+- Layout: Separator, Scroll Area, Collapsible
+
+**Utility Libraries:**
+- class-variance-authority: Type-safe variant styling
+- clsx & tailwind-merge: Conditional className composition
+- cmdk: Command palette component
+- embla-carousel-react: Carousel/slider functionality
+- lucide-react: Icon library
+- date-fns: Date formatting and manipulation
+
+### Form & Validation
+
+**Form Handling:**
+- react-hook-form: Performant form state management
+- @hookform/resolvers: Schema validation integration
+- drizzle-zod: Zod schema generation from Drizzle schemas
+- Shared validation between client and server
+
+### Styling & Theming
+
+**CSS Framework:**
+- Tailwind CSS v3 with custom configuration
+- PostCSS for processing
+- Autoprefixer for browser compatibility
+- CSS variables for dynamic theming
+
+### Build & Tooling
+
+**Development:**
+- Vite for dev server and building
+- tsx for TypeScript execution
+- esbuild for server bundling
+
+**Type Safety:**
+- TypeScript with strict mode
+- Shared types via @shared module path
+- Zod for runtime type validation
+- Drizzle for database type generation
