@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, Download } from "lucide-react";
+import { exportToCSV } from "@/lib/csvExport";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
@@ -91,6 +92,28 @@ export default function Leads() {
     return acc;
   }, {} as Record<string, Lead[]>);
 
+  const handleExport = () => {
+    if (!leads || leads.length === 0) {
+      toast({ title: "No data", description: "No leads to export", variant: "destructive" });
+      return;
+    }
+
+    const userMap = new Map(users?.map(u => [u.id, u.name]) || []);
+    const exportData = leads.map(l => ({
+      'Lead Name': l.leadName,
+      Company: l.company,
+      'Contact Email': l.contactEmail,
+      'Contact Phone': l.contactPhone || '',
+      Status: l.status,
+      'Deal Value': l.dealValue || '',
+      'Expected Closure': l.expectedClosure || '',
+      'Assigned To': l.assignedTo ? userMap.get(l.assignedTo) || '' : '',
+    }));
+
+    exportToCSV(exportData, `leads_${new Date().toISOString().split('T')[0]}`);
+    toast({ title: "Success", description: "Leads exported successfully" });
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -98,13 +121,18 @@ export default function Leads() {
           <h1 className="text-3xl font-bold font-serif" data-testid="text-leads-title">Leads & Deals</h1>
           <p className="text-muted-foreground mt-2">Manage your sales pipeline</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button className="gap-2" data-testid="button-add-lead">
-              <Plus className="h-4 w-4" />
-              Add Lead
-            </Button>
-          </DialogTrigger>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={handleExport} data-testid="button-export">
+            <Download className="w-4 h-4 mr-2" />
+            Export CSV
+          </Button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button className="gap-2" data-testid="button-add-lead">
+                <Plus className="h-4 w-4" />
+                Add Lead
+              </Button>
+            </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Add New Lead</DialogTitle>
@@ -267,6 +295,7 @@ export default function Leads() {
             </Form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {isLoading ? (

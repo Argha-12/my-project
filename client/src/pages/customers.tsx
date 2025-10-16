@@ -11,7 +11,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertCustomerSchema, type Customer, type User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Trash2, Building2, Mail, Phone, MapPin } from "lucide-react";
+import { Plus, Trash2, Building2, Mail, Phone, MapPin, Download } from "lucide-react";
+import { exportToCSV } from "@/lib/csvExport";
 
 export default function CustomersPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -66,6 +67,27 @@ export default function CustomersPage() {
 
   const userMap = new Map(users?.map(u => [u.id, u.name]) || []);
 
+  const handleExport = () => {
+    if (!customers || customers.length === 0) {
+      toast({ title: "No data", description: "No customers to export", variant: "destructive" });
+      return;
+    }
+
+    const exportData = customers.map(c => ({
+      Name: c.name,
+      Company: c.company,
+      Email: c.email,
+      Phone: c.phone || '',
+      Address: c.address || '',
+      City: c.city || '',
+      Country: c.country || '',
+      'Assigned To': c.assignedTo ? userMap.get(c.assignedTo) || '' : '',
+    }));
+
+    exportToCSV(exportData, `customers_${new Date().toISOString().split('T')[0]}`);
+    toast({ title: "Success", description: "Customers exported successfully" });
+  };
+
   return (
     <div className="p-8 space-y-6">
       <div className="flex items-center justify-between">
@@ -73,13 +95,18 @@ export default function CustomersPage() {
           <h1 className="text-3xl font-bold" data-testid="text-customers-title">Customers</h1>
           <p className="text-muted-foreground">Manage customer relationships and contacts</p>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-add-customer">
-              <Plus className="w-4 h-4 mr-2" />
-              Add Customer
-            </Button>
-          </DialogTrigger>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={handleExport} data-testid="button-export">
+            <Download className="w-4 h-4 mr-2" />
+            Export CSV
+          </Button>
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-add-customer">
+                <Plus className="w-4 h-4 mr-2" />
+                Add Customer
+              </Button>
+            </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Add New Customer</DialogTitle>
@@ -236,6 +263,7 @@ export default function CustomersPage() {
             </Form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
