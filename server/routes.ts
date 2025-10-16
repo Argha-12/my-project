@@ -7,7 +7,8 @@ import {
   insertTicketSchema, 
   insertTaskSchema, 
   insertExpenseSchema, 
-  insertEmployeeSchema 
+  insertEmployeeSchema,
+  insertAttendanceSchema
 } from "@shared/schema";
 import { 
   generateToken, 
@@ -508,8 +509,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const leaveRequest = await storage.updateLeaveRequest(req.params.id, { 
         status: "Approved",
-        approverId: req.user.id,
-        approvedAt: new Date()
+        approverId: req.user.id
       });
       
       if (!leaveRequest) {
@@ -530,8 +530,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const leaveRequest = await storage.updateLeaveRequest(req.params.id, { 
         status: "Rejected",
-        approverId: req.user.id,
-        approvedAt: new Date()
+        approverId: req.user.id
       });
       
       if (!leaveRequest) {
@@ -541,6 +540,68 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(leaveRequest);
     } catch (error) {
       res.status(400).json({ error: "Failed to reject leave request" });
+    }
+  });
+
+  // Attendance routes
+  app.get("/api/attendance", authMiddleware, async (_req, res) => {
+    try {
+      const records = await storage.getAllAttendance();
+      res.json(records);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch attendance records" });
+    }
+  });
+
+  app.get("/api/attendance/:id", authMiddleware, async (req, res) => {
+    try {
+      const record = await storage.getAttendance(req.params.id);
+      if (!record) {
+        return res.status(404).json({ error: "Attendance record not found" });
+      }
+      res.json(record);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch attendance record" });
+    }
+  });
+
+  app.post("/api/attendance", authMiddleware, async (req, res) => {
+    try {
+      const data = req.body;
+      const validated = insertAttendanceSchema.parse({
+        ...data,
+        employeeId: data.employeeId || null,
+        date: data.date ? new Date(data.date) : new Date(),
+        checkInTime: data.checkInTime ? new Date(data.checkInTime) : null,
+        checkOutTime: data.checkOutTime ? new Date(data.checkOutTime) : null,
+        markedBy: data.markedBy || null,
+      });
+      const record = await storage.createAttendance(validated);
+      res.status(201).json(record);
+    } catch (error) {
+      console.error("Attendance creation error:", error);
+      res.status(400).json({ error: "Invalid attendance data" });
+    }
+  });
+
+  app.patch("/api/attendance/:id", authMiddleware, async (req, res) => {
+    try {
+      const record = await storage.updateAttendance(req.params.id, req.body);
+      if (!record) {
+        return res.status(404).json({ error: "Attendance record not found" });
+      }
+      res.json(record);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update attendance record" });
+    }
+  });
+
+  app.delete("/api/attendance/:id", authMiddleware, async (req, res) => {
+    try {
+      await storage.deleteAttendance(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete attendance record" });
     }
   });
 

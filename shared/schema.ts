@@ -15,6 +15,7 @@ export const expenseStatusEnum = pgEnum("expense_status", ["Pending", "Approved"
 export const employeeStatusEnum = pgEnum("employee_status", ["Active", "Inactive"]);
 export const leaveTypeEnum = pgEnum("leave_type", ["Sick Leave", "Casual Leave", "Earned Leave", "Unpaid Leave"]);
 export const leaveStatusEnum = pgEnum("leave_status", ["Pending", "Approved", "Rejected"]);
+export const attendanceStatusEnum = pgEnum("attendance_status", ["Present", "Absent", "Half Day", "Late", "On Leave"]);
 
 // Users table
 export const users = pgTable("users", {
@@ -109,6 +110,19 @@ export const leaveRequests = pgTable("leave_requests", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// Attendance table
+export const attendance = pgTable("attendance", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employeeId: varchar("employee_id").references(() => employees.id).notNull(),
+  date: timestamp("date").notNull(),
+  checkInTime: timestamp("check_in_time"),
+  checkOutTime: timestamp("check_out_time"),
+  status: attendanceStatusEnum("status").notNull().default("Present"),
+  notes: text("notes"),
+  markedBy: varchar("marked_by").references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   assignedLeads: many(leads),
@@ -193,6 +207,11 @@ export const insertLeaveRequestSchema = createInsertSchema(leaveRequests).omit({
   approvedAt: true,
 });
 
+export const insertAttendanceSchema = createInsertSchema(attendance).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
@@ -214,3 +233,6 @@ export type InsertEmployee = z.infer<typeof insertEmployeeSchema>;
 
 export type LeaveRequest = typeof leaveRequests.$inferSelect;
 export type InsertLeaveRequest = z.infer<typeof insertLeaveRequestSchema>;
+
+export type Attendance = typeof attendance.$inferSelect;
+export type InsertAttendance = z.infer<typeof insertAttendanceSchema>;

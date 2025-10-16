@@ -16,6 +16,7 @@ import Tasks from "@/pages/tasks";
 import Expenses from "@/pages/expenses";
 import Employees from "@/pages/employees";
 import LeaveRequests from "@/pages/leave-requests";
+import Attendance from "@/pages/attendance";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
 import { useEffect } from "react";
@@ -71,6 +72,9 @@ function Router() {
       </Route>
       <Route path="/leave-requests">
         <ProtectedRoute component={LeaveRequests} />
+      </Route>
+      <Route path="/attendance">
+        <ProtectedRoute component={Attendance} />
       </Route>
       <Route component={NotFound} />
     </Switch>

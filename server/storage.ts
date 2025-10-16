@@ -1,13 +1,14 @@
 // Referenced from blueprint:javascript_database integration
 import { 
-  users, leads, tickets, tasks, expenses, employees, leaveRequests,
+  users, leads, tickets, tasks, expenses, employees, leaveRequests, attendance,
   type User, type InsertUser,
   type Lead, type InsertLead,
   type Ticket, type InsertTicket,
   type Task, type InsertTask,
   type Expense, type InsertExpense,
   type Employee, type InsertEmployee,
-  type LeaveRequest, type InsertLeaveRequest
+  type LeaveRequest, type InsertLeaveRequest,
+  type Attendance, type InsertAttendance
 } from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -60,6 +61,13 @@ export interface IStorage {
   createLeaveRequest(leaveRequest: InsertLeaveRequest): Promise<LeaveRequest>;
   updateLeaveRequest(id: string, leaveRequest: Partial<InsertLeaveRequest>): Promise<LeaveRequest | undefined>;
   deleteLeaveRequest(id: string): Promise<void>;
+  
+  // Attendance
+  getAttendance(id: string): Promise<Attendance | undefined>;
+  getAllAttendance(): Promise<Attendance[]>;
+  createAttendance(attendance: InsertAttendance): Promise<Attendance>;
+  updateAttendance(id: string, attendance: Partial<InsertAttendance>): Promise<Attendance | undefined>;
+  deleteAttendance(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -270,6 +278,37 @@ export class DatabaseStorage implements IStorage {
 
   async deleteLeaveRequest(id: string): Promise<void> {
     await db.delete(leaveRequests).where(eq(leaveRequests.id, id));
+  }
+
+  // Attendance
+  async getAttendance(id: string): Promise<Attendance | undefined> {
+    const [record] = await db.select().from(attendance).where(eq(attendance.id, id));
+    return record || undefined;
+  }
+
+  async getAllAttendance(): Promise<Attendance[]> {
+    return await db.select().from(attendance);
+  }
+
+  async createAttendance(insertAttendance: InsertAttendance): Promise<Attendance> {
+    const [record] = await db
+      .insert(attendance)
+      .values(insertAttendance)
+      .returning();
+    return record;
+  }
+
+  async updateAttendance(id: string, updateData: Partial<InsertAttendance>): Promise<Attendance | undefined> {
+    const [record] = await db
+      .update(attendance)
+      .set(updateData)
+      .where(eq(attendance.id, id))
+      .returning();
+    return record || undefined;
+  }
+
+  async deleteAttendance(id: string): Promise<void> {
+    await db.delete(attendance).where(eq(attendance.id, id));
   }
 }
 
