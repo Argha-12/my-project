@@ -3,16 +3,21 @@ import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertCustomerSchema, type Customer, type User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Trash2, Building2, Mail, Phone, MapPin, Download } from "lucide-react";
+import { Plus, Trash2, Building2, Mail, Phone, MapPin, Download, Copy } from "lucide-react";
 import { exportToCSV } from "@/lib/csvExport";
+
+const leadSources = ["Website", "Referral", "Cold Call", "Partner", "Trade Show", "Advertisement", "Social Media", "Other"];
 
 export default function CustomersPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -29,14 +34,40 @@ export default function CustomersPage() {
   const form = useForm({
     resolver: zodResolver(insertCustomerSchema),
     defaultValues: {
+      firstName: "",
+      lastName: "",
       name: "",
       company: "",
       email: "",
       phone: "",
+      mobile: "",
+      otherPhone: "",
+      homePhone: "",
+      fax: "",
+      title: "",
+      department: "",
+      leadSource: "",
+      assistant: "",
+      secondaryEmail: "",
+      skypeId: "",
+      twitter: "",
       address: "",
       city: "",
+      state: "",
+      zipCode: "",
       country: "",
+      otherAddress: "",
+      otherCity: "",
+      otherState: "",
+      otherZipCode: "",
+      otherCountry: "",
+      description: "",
+      dateOfBirth: null,
+      emailOptOut: false,
       assignedTo: null,
+      reportingTo: null,
+      vendorName: "",
+      accountName: "",
     },
   });
 
@@ -62,7 +93,19 @@ export default function CustomersPage() {
   });
 
   const onSubmit = (data: any) => {
-    createMutation.mutate({ ...data, assignedTo: data.assignedTo || null });
+    // Generate full name from first and last name if provided
+    const fullName = data.firstName && data.lastName 
+      ? `${data.firstName} ${data.lastName}`.trim()
+      : data.name || data.firstName || data.lastName || "Unnamed Contact";
+    
+    const cleanedData = {
+      ...data,
+      name: fullName,
+      assignedTo: data.assignedTo || null,
+      reportingTo: data.reportingTo || null,
+      dateOfBirth: data.dateOfBirth || null,
+    };
+    createMutation.mutate(cleanedData);
   };
 
   const userMap = new Map(users?.map(u => [u.id, u.name]) || []);
@@ -75,17 +118,39 @@ export default function CustomersPage() {
 
     const exportData = customers.map(c => ({
       Name: c.name,
+      'First Name': c.firstName || '',
+      'Last Name': c.lastName || '',
       Company: c.company,
       Email: c.email,
       Phone: c.phone || '',
+      Mobile: c.mobile || '',
+      Title: c.title || '',
+      Department: c.department || '',
       Address: c.address || '',
       City: c.city || '',
+      State: c.state || '',
       Country: c.country || '',
       'Assigned To': c.assignedTo ? userMap.get(c.assignedTo) || '' : '',
     }));
 
     exportToCSV(exportData, `customers_${new Date().toISOString().split('T')[0]}`);
     toast({ title: "Success", description: "Customers exported successfully" });
+  };
+
+  const copyAddress = () => {
+    const address = form.getValues("address");
+    const city = form.getValues("city");
+    const state = form.getValues("state");
+    const zipCode = form.getValues("zipCode");
+    const country = form.getValues("country");
+
+    form.setValue("otherAddress", address || "");
+    form.setValue("otherCity", city || "");
+    form.setValue("otherState", state || "");
+    form.setValue("otherZipCode", zipCode || "");
+    form.setValue("otherCountry", country || "");
+
+    toast({ title: "Address Copied", description: "Mailing address copied to other address" });
   };
 
   return (
@@ -107,162 +172,593 @@ export default function CustomersPage() {
                 Add Customer
               </Button>
             </DialogTrigger>
-          <DialogContent className="max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>Add New Customer</DialogTitle>
-            </DialogHeader>
-            <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Contact Name</FormLabel>
-                        <FormControl>
-                          <Input {...field} placeholder="John Doe" data-testid="input-name" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+            <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>Create Contact</DialogTitle>
+              </DialogHeader>
+              <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                  {/* Contact Information Section */}
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-semibold">Contact Information</h3>
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="assignedTo"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Contact Owner</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value || ""}>
+                              <FormControl>
+                                <SelectTrigger data-testid="select-owner">
+                                  <SelectValue placeholder="Select owner" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {users?.map((user) => (
+                                  <SelectItem key={user.id} value={user.id}>
+                                    {user.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
 
-                  <FormField
-                    control={form.control}
-                    name="company"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Company</FormLabel>
-                        <FormControl>
-                          <Input {...field} placeholder="Acme Corp" data-testid="input-company" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                      <FormField
+                        control={form.control}
+                        name="leadSource"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Lead Source</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value || ""}>
+                              <FormControl>
+                                <SelectTrigger data-testid="select-lead-source">
+                                  <SelectValue placeholder="Select source" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {leadSources.map((source) => (
+                                  <SelectItem key={source} value={source}>
+                                    {source}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Email</FormLabel>
-                        <FormControl>
-                          <Input {...field} type="email" placeholder="contact@company.com" data-testid="input-email" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="firstName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>First Name</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="John" data-testid="input-first-name" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
 
-                  <FormField
-                    control={form.control}
-                    name="phone"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Phone</FormLabel>
-                        <FormControl>
-                          <Input {...field} value={field.value || ""} placeholder="+1 234 567 8900" data-testid="input-phone" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                      <FormField
+                        control={form.control}
+                        name="lastName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Last Name</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="Doe" data-testid="input-last-name" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
 
-                <FormField
-                  control={form.control}
-                  name="address"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Address</FormLabel>
-                      <FormControl>
-                        <Input {...field} value={field.value || ""} placeholder="123 Main St" data-testid="input-address" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="accountName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Account Name</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="Account" data-testid="input-account-name" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
 
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="city"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>City</FormLabel>
-                        <FormControl>
-                          <Input {...field} value={field.value || ""} placeholder="New York" data-testid="input-city" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                      <FormField
+                        control={form.control}
+                        name="vendorName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Vendor Name</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="Vendor" data-testid="input-vendor-name" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
 
-                  <FormField
-                    control={form.control}
-                    name="country"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Country</FormLabel>
-                        <FormControl>
-                          <Input {...field} value={field.value || ""} placeholder="USA" data-testid="input-country" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="email"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Email</FormLabel>
+                            <FormControl>
+                              <Input {...field} type="email" placeholder="contact@company.com" data-testid="input-email" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
 
-                <FormField
-                  control={form.control}
-                  name="assignedTo"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Assigned To</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || ""}>
-                        <FormControl>
-                          <SelectTrigger data-testid="select-assigned">
-                            <SelectValue placeholder="Select user" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {users?.map((user) => (
-                            <SelectItem key={user.id} value={user.id}>
-                              {user.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                      <FormField
+                        control={form.control}
+                        name="title"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Title</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="Manager" data-testid="input-title" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
 
-                <div className="flex justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setIsDialogOpen(false)}
-                    data-testid="button-cancel"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    disabled={createMutation.isPending}
-                    data-testid="button-submit"
-                  >
-                    {createMutation.isPending ? "Saving..." : "Save"}
-                  </Button>
-                </div>
-              </form>
-            </Form>
-          </DialogContent>
-        </Dialog>
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="phone"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Phone</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="+1 234 567 8900" data-testid="input-phone" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="department"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Department</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="Sales" data-testid="input-department" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="otherPhone"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Other Phone</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="+1 234 567 8901" data-testid="input-other-phone" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="homePhone"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Home Phone</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="+1 234 567 8902" data-testid="input-home-phone" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="mobile"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Mobile</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="+1 234 567 8903" data-testid="input-mobile" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="fax"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Fax</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="+1 234 567 8904" data-testid="input-fax" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="assistant"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Assistant</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="Assistant name" data-testid="input-assistant" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="dateOfBirth"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Date of Birth</FormLabel>
+                            <FormControl>
+                              <Input
+                                type="date"
+                                {...field}
+                                value={field.value || ""}
+                                onChange={(e) => field.onChange(e.target.value || null)}
+                                data-testid="input-dob"
+                              />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="company"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Company</FormLabel>
+                            <FormControl>
+                              <Input {...field} placeholder="Acme Corp" data-testid="input-company" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="emailOptOut"
+                        render={({ field }) => (
+                          <FormItem className="flex items-center gap-2 space-y-0 pt-8">
+                            <FormControl>
+                              <Checkbox
+                                checked={field.value || false}
+                                onCheckedChange={field.onChange}
+                                data-testid="checkbox-email-opt-out"
+                              />
+                            </FormControl>
+                            <FormLabel className="!mt-0">Email Opt Out</FormLabel>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="skypeId"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Skype ID</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="skype.username" data-testid="input-skype" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="secondaryEmail"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Secondary Email</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} type="email" placeholder="secondary@company.com" data-testid="input-secondary-email" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="twitter"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Twitter</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="@username" data-testid="input-twitter" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="reportingTo"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Reporting To</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value || ""}>
+                              <FormControl>
+                                <SelectTrigger data-testid="select-reporting-to">
+                                  <SelectValue placeholder="Select manager" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {users?.map((user) => (
+                                  <SelectItem key={user.id} value={user.id}>
+                                    {user.name}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  {/* Address Information Section */}
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-lg font-semibold">Address Information</h3>
+                      <Button type="button" variant="outline" size="sm" onClick={copyAddress} data-testid="button-copy-address">
+                        <Copy className="w-4 h-4 mr-2" />
+                        Copy Address
+                      </Button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="address"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Mailing Street</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="123 Main St" data-testid="input-address" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="otherAddress"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Other Street</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="456 Other St" data-testid="input-other-address" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="city"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Mailing City</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="New York" data-testid="input-city" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="otherCity"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Other City</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="Los Angeles" data-testid="input-other-city" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="state"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Mailing State</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="NY" data-testid="input-state" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="otherState"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Other State</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="CA" data-testid="input-other-state" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="zipCode"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Mailing Zip</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="10001" data-testid="input-zip" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="otherZipCode"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Other Zip</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="90001" data-testid="input-other-zip" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField
+                        control={form.control}
+                        name="country"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Mailing Country</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="USA" data-testid="input-country" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="otherCountry"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Other Country</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="USA" data-testid="input-other-country" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  </div>
+
+                  <Separator />
+
+                  {/* Description Information Section */}
+                  <div className="space-y-4">
+                    <h3 className="text-lg font-semibold">Description Information</h3>
+                    <FormField
+                      control={form.control}
+                      name="description"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Description</FormLabel>
+                          <FormControl>
+                            <Textarea {...field} value={field.value || ""} rows={4} placeholder="Additional notes..." data-testid="textarea-description" />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+
+                  <div className="flex justify-end gap-2 pt-4">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setIsDialogOpen(false)}
+                      data-testid="button-cancel"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      disabled={createMutation.isPending}
+                      data-testid="button-submit"
+                    >
+                      {createMutation.isPending ? "Saving..." : "Save"}
+                    </Button>
+                  </div>
+                </form>
+              </Form>
+            </DialogContent>
+          </Dialog>
         </div>
       </div>
 
@@ -295,10 +791,20 @@ export default function CustomersPage() {
                   <span data-testid={`text-phone-${customer.id}`}>{customer.phone}</span>
                 </div>
               )}
+              {customer.mobile && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  Mobile: {customer.mobile}
+                </div>
+              )}
               {customer.city && customer.country && (
                 <div className="flex items-center gap-2 text-sm">
                   <MapPin className="w-4 h-4 text-muted-foreground" />
                   <span data-testid={`text-location-${customer.id}`}>{customer.city}, {customer.country}</span>
+                </div>
+              )}
+              {customer.title && (
+                <div className="text-sm text-muted-foreground">
+                  {customer.title} {customer.department && `- ${customer.department}`}
                 </div>
               )}
               {customer.assignedTo && (

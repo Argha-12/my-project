@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, timestamp, integer, decimal, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, timestamp, integer, decimal, pgEnum, date, boolean } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -124,17 +124,59 @@ export const attendance = pgTable("attendance", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-// Customers table
+// Customers table (Enhanced with custom fields)
 export const customers = pgTable("customers", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
+  // Basic Information
+  firstName: text("first_name"),
+  lastName: text("last_name"),
+  name: text("name").notNull(), // Full name
   company: text("company").notNull(),
   email: text("email").notNull(),
+  
+  // Contact Details
   phone: text("phone"),
-  address: text("address"),
+  mobile: text("mobile"),
+  otherPhone: text("other_phone"),
+  homePhone: text("home_phone"),
+  fax: text("fax"),
+  
+  // Professional Information
+  title: text("title"), // Job title
+  department: text("department"),
+  leadSource: text("lead_source"), // How they found us
+  assistant: text("assistant"),
+  
+  // Additional Contact
+  secondaryEmail: text("secondary_email"),
+  skypeId: text("skype_id"),
+  twitter: text("twitter"),
+  
+  // Address Information
+  address: text("address"), // Mailing street
   city: text("city"),
+  state: text("state"),
+  zipCode: text("zip_code"),
   country: text("country"),
+  
+  // Other Address
+  otherAddress: text("other_address"),
+  otherCity: text("other_city"),
+  otherState: text("other_state"),
+  otherZipCode: text("other_zip_code"),
+  otherCountry: text("other_country"),
+  
+  // Additional Information
+  description: text("description"),
+  dateOfBirth: date("date_of_birth"),
+  emailOptOut: boolean("email_opt_out").default(false),
+  
+  // CRM Fields
   assignedTo: varchar("assigned_to").references(() => users.id),
+  reportingTo: varchar("reporting_to").references(() => users.id), // Manager/Supervisor
+  vendorName: text("vendor_name"),
+  accountName: text("account_name"),
+  
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
