@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Mail, Briefcase } from "lucide-react";
+import { Plus, Mail, Briefcase, Upload, Download, AlertCircle } from "lucide-react";
+import { parseCSV, exportToCSV } from "@/lib/csvExport";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
@@ -39,6 +40,8 @@ const departments = ["Sales", "Support", "HR", "Operations", "Engineering", "Mar
 
 export default function Employees() {
   const [open, setOpen] = useState(false);
+  const [importResults, setImportResults] = useState<{ success: any[]; errors: any[] } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const { data: employees, isLoading } = useQuery<Employee[]>({
@@ -48,13 +51,23 @@ export default function Employees() {
   const form = useForm({
     resolver: zodResolver(insertEmployeeSchema),
     defaultValues: {
+      employeeId: "",
       name: "",
       email: "",
+      phone: "",
       role: "",
       designation: "",
       joiningDate: new Date(),
       department: "",
       status: "Active" as const,
+      salary: "",
+      address: "",
+      city: "",
+      state: "",
+      country: "",
+      dateOfBirth: null,
+      emergencyContact: "",
+      emergencyContactPhone: "",
     },
   });
 
@@ -71,8 +84,94 @@ export default function Employees() {
     },
   });
 
+  const importMutation = useMutation({
+    mutationFn: (data: { employees: any[] }) => apiRequest("POST", "/api/employees/import", data),
+    onSuccess: (results: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
+      setImportResults(results);
+      toast({ 
+        title: "Import Complete", 
+        description: `${results.success.length} employees imported successfully${results.errors.length > 0 ? `, ${results.errors.length} failed` : ''}` 
+      });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to import employees", variant: "destructive" });
+    },
+  });
+
   const onSubmit = (data: any) => {
     createMutation.mutate(data);
+  };
+
+  const handleImport = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    parseCSV<any>(file, (results) => {
+      // Map CSV columns to employee fields
+      const employees = results.map((row: any) => ({
+        employeeId: row['Employee ID'] || row.employeeId || null,
+        name: row.Name || row.name || '',
+        email: row.Email || row.email || '',
+        phone: row.Phone || row.phone || null,
+        role: row.Role || row.role || '',
+        designation: row.Designation || row.designation || '',
+        joiningDate: row['Joining Date'] || row.joiningDate || new Date().toISOString(),
+        department: row.Department || row.department || '',
+        status: row.Status || row.status || 'Active',
+        salary: row.Salary || row.salary || null,
+        address: row.Address || row.address || null,
+        city: row.City || row.city || null,
+        state: row.State || row.state || null,
+        country: row.Country || row.country || null,
+        dateOfBirth: row['Date of Birth'] || row.dateOfBirth || null,
+        emergencyContact: row['Emergency Contact'] || row.emergencyContact || null,
+        emergencyContactPhone: row['Emergency Contact Phone'] || row.emergencyContactPhone || null,
+      }));
+
+      importMutation.mutate({ employees });
+      
+      // Reset file input
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }, (error) => {
+      toast({ title: "Error", description: "Failed to parse CSV file", variant: "destructive" });
+    });
+  };
+
+  const handleExport = () => {
+    if (!employees || employees.length === 0) {
+      toast({ title: "No data", description: "No employees to export", variant: "destructive" });
+      return;
+    }
+
+    const exportData = employees.map(e => ({
+      'Employee ID': e.employeeId || '',
+      'Name': e.name,
+      'Email': e.email,
+      'Phone': e.phone || '',
+      'Role': e.role,
+      'Designation': e.designation,
+      'Joining Date': e.joiningDate ? new Date(e.joiningDate).toISOString().split('T')[0] : '',
+      'Department': e.department,
+      'Status': e.status,
+      'Salary': e.salary || '',
+      'Address': e.address || '',
+      'City': e.city || '',
+      'State': e.state || '',
+      'Country': e.country || '',
+      'Date of Birth': e.dateOfBirth || '',
+      'Emergency Contact': e.emergencyContact || '',
+      'Emergency Contact Phone': e.emergencyContactPhone || '',
+    }));
+
+    exportToCSV(exportData, `employees_${new Date().toISOString().split('T')[0]}`);
+    toast({ title: "Success", description: "Employees exported successfully" });
   };
 
   const getInitials = (name: string) => {
@@ -106,14 +205,31 @@ export default function Employees() {
           <h1 className="text-3xl font-bold font-serif" data-testid="text-employees-title">Employees</h1>
           <p className="text-muted-foreground mt-2">Manage your team directory</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button className="gap-2" data-testid="button-add-employee">
-              <Plus className="h-4 w-4" />
-              Add Employee
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-2xl">
+        <div className="flex gap-2">
+          <input
+            type="file"
+            ref={fileInputRef}
+            onChange={handleFileChange}
+            accept=".csv"
+            className="hidden"
+            data-testid="input-file"
+          />
+          <Button variant="outline" onClick={handleExport} data-testid="button-export">
+            <Download className="h-4 w-4 mr-2" />
+            Export CSV
+          </Button>
+          <Button variant="outline" onClick={handleImport} data-testid="button-import">
+            <Upload className="h-4 w-4 mr-2" />
+            Import CSV
+          </Button>
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button className="gap-2" data-testid="button-add-employee">
+                <Plus className="h-4 w-4" />
+                Add Employee
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Add New Employee</DialogTitle>
             </DialogHeader>
@@ -257,6 +373,7 @@ export default function Employees() {
             </Form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       {isLoading ? (
@@ -318,6 +435,59 @@ export default function Employees() {
           ))}
         </div>
       )}
+
+      {/* Import Results Dialog */}
+      <Dialog open={!!importResults} onOpenChange={() => setImportResults(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Import Results</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {importResults && (
+              <>
+                <div className="p-4 bg-green-50 dark:bg-green-950 rounded-lg">
+                  <p className="text-sm font-medium text-green-900 dark:text-green-100">
+                    ✓ {importResults.success?.length || 0} employees imported successfully
+                  </p>
+                  {importResults.success && importResults.success.length > 0 && (
+                    <ul className="mt-2 text-xs text-green-700 dark:text-green-300 space-y-1">
+                      {importResults.success.slice(0, 5).map((item: any, idx: number) => (
+                        <li key={idx}>• {item.employeeId}</li>
+                      ))}
+                      {importResults.success.length > 5 && (
+                        <li>... and {importResults.success.length - 5} more</li>
+                      )}
+                    </ul>
+                  )}
+                </div>
+                
+                {importResults.errors && importResults.errors.length > 0 && (
+                  <div className="p-4 bg-red-50 dark:bg-red-950 rounded-lg">
+                    <p className="text-sm font-medium text-red-900 dark:text-red-100 flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4" />
+                      {importResults.errors.length} employees failed to import
+                    </p>
+                    <ul className="mt-2 text-xs text-red-700 dark:text-red-300 space-y-2">
+                      {importResults.errors.map((item: any, idx: number) => (
+                        <li key={idx} className="flex flex-col">
+                          <span className="font-medium">• {item.employeeId}</span>
+                          <span className="ml-4 text-red-600 dark:text-red-400">{item.error}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                
+                <div className="flex justify-end">
+                  <Button onClick={() => setImportResults(null)} data-testid="button-close-results">
+                    Close
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

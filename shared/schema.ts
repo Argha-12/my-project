@@ -87,13 +87,23 @@ export const expenses = pgTable("expenses", {
 // Employees table
 export const employees = pgTable("employees", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  employeeId: text("employee_id").unique(), // Company employee ID (e.g., EMP001)
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
+  phone: text("phone"),
   role: text("role").notNull(),
   designation: text("designation").notNull(),
   joiningDate: timestamp("joining_date").notNull(),
   department: text("department").notNull(),
   status: employeeStatusEnum("status").notNull().default("Active"),
+  salary: decimal("salary", { precision: 10, scale: 2 }),
+  address: text("address"),
+  city: text("city"),
+  state: text("state"),
+  country: text("country"),
+  dateOfBirth: date("date_of_birth"),
+  emergencyContact: text("emergency_contact"),
+  emergencyContactPhone: text("emergency_contact_phone"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

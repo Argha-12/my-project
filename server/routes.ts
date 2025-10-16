@@ -448,6 +448,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk import employees
+  app.post("/api/employees/import", authMiddleware, async (req, res) => {
+    try {
+      const employeesData = req.body.employees;
+      
+      if (!Array.isArray(employeesData) || employeesData.length === 0) {
+        return res.status(400).json({ error: "Invalid data format" });
+      }
+
+      const results: {
+        success: Array<{ employeeId: string; id: string }>;
+        errors: Array<{ employeeId: string; error: string }>;
+      } = {
+        success: [],
+        errors: []
+      };
+
+      for (const empData of employeesData) {
+        try {
+          // Convert date strings to Date objects
+          if (empData.joiningDate) {
+            empData.joiningDate = new Date(empData.joiningDate);
+          }
+          if (empData.dateOfBirth) {
+            empData.dateOfBirth = empData.dateOfBirth;
+          }
+
+          const validated = insertEmployeeSchema.parse(empData);
+          const employee = await storage.createEmployee(validated);
+          results.success.push({ employeeId: empData.employeeId || empData.name, id: employee.id });
+        } catch (error: any) {
+          results.errors.push({ 
+            employeeId: empData.employeeId || empData.name, 
+            error: error.message 
+          });
+        }
+      }
+
+      res.json(results);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to import employees" });
+    }
+  });
+
   // Leave Requests routes
   app.get("/api/leave-requests", authMiddleware, async (_req, res) => {
     try {
