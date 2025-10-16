@@ -310,7 +310,7 @@ export default function CustomersPage() {
           </Card>
         ))}
 
-        {!customers || customers.length === 0 && (
+        {(!customers || customers.length === 0) && (
           <div className="col-span-full text-center py-12 text-muted-foreground">
             No customers found. Add a customer to get started.
           </div>
