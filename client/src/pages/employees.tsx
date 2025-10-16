@@ -68,6 +68,8 @@ export default function Employees() {
       dateOfBirth: null,
       emergencyContact: "",
       emergencyContactPhone: "",
+      primaryManagerId: "",
+      secondaryManagerId: "",
     },
   });
 
@@ -361,6 +363,59 @@ export default function Employees() {
                   )}
                 />
 
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="primaryManagerId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Primary Reporting Manager</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-primary-manager">
+                              <SelectValue placeholder="Select manager" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="">None</SelectItem>
+                            {employees?.map((emp) => (
+                              <SelectItem key={emp.id} value={emp.id}>
+                                {emp.name} - {emp.designation}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="secondaryManagerId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Secondary Manager (Optional)</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-secondary-manager">
+                              <SelectValue placeholder="For dual reporting" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="">None</SelectItem>
+                            {employees?.map((emp) => (
+                              <SelectItem key={emp.id} value={emp.id}>
+                                {emp.name} - {emp.designation}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
                 <div className="flex justify-end gap-3">
                   <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel">
                     Cancel
@@ -396,43 +451,54 @@ export default function Employees() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {employees?.map((employee) => (
-            <Card key={employee.id} className="hover-elevate" data-testid={`card-employee-${employee.id}`}>
-              <CardContent className="p-6">
-                <div className="flex items-start gap-4">
-                  <Avatar className={`h-12 w-12 ${getAvatarColor(employee.name)}`}>
-                    <AvatarFallback className="text-white font-semibold">
-                      {getInitials(employee.name)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex-1">
-                    <div className="flex items-start justify-between mb-2">
-                      <div>
-                        <h3 className="font-semibold" data-testid={`text-employee-name-${employee.id}`}>
-                          {employee.name}
-                        </h3>
-                        <p className="text-sm text-muted-foreground">{employee.designation}</p>
+          {employees?.map((employee) => {
+            const primaryManager = employees.find(e => e.id === employee.primaryManagerId);
+            const secondaryManager = employees.find(e => e.id === employee.secondaryManagerId);
+            
+            return (
+              <Card key={employee.id} className="hover-elevate" data-testid={`card-employee-${employee.id}`}>
+                <CardContent className="p-6">
+                  <div className="flex items-start gap-4">
+                    <Avatar className={`h-12 w-12 ${getAvatarColor(employee.name)}`}>
+                      <AvatarFallback className="text-white font-semibold">
+                        {getInitials(employee.name)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                      <div className="flex items-start justify-between mb-2">
+                        <div>
+                          <h3 className="font-semibold" data-testid={`text-employee-name-${employee.id}`}>
+                            {employee.name}
+                          </h3>
+                          <p className="text-sm text-muted-foreground">{employee.designation}</p>
+                        </div>
+                        <StatusBadge status={employee.status} />
                       </div>
-                      <StatusBadge status={employee.status} />
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Mail className="h-3.5 w-3.5" />
-                        <span className="truncate">{employee.email}</span>
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <Mail className="h-3.5 w-3.5" />
+                          <span className="truncate">{employee.email}</span>
+                        </div>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <Briefcase className="h-3.5 w-3.5" />
+                          <span>{employee.department}</span>
+                        </div>
+                        {primaryManager && (
+                          <div className="text-xs text-muted-foreground mt-2">
+                            <span className="font-medium">Reports to:</span> {primaryManager.name}
+                            {secondaryManager && <span> & {secondaryManager.name}</span>}
+                          </div>
+                        )}
+                        <p className="text-xs text-muted-foreground mt-2">
+                          Joined: {new Date(employee.joiningDate).toLocaleDateString()}
+                        </p>
                       </div>
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Briefcase className="h-3.5 w-3.5" />
-                        <span>{employee.department}</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-2">
-                        Joined: {new Date(employee.joiningDate).toLocaleDateString()}
-                      </p>
                     </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 
