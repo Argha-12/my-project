@@ -18,6 +18,24 @@ export const leaveTypeEnum = pgEnum("leave_type", ["Sick Leave", "Casual Leave",
 export const leaveStatusEnum = pgEnum("leave_status", ["Pending", "Approved", "Rejected"]);
 export const attendanceStatusEnum = pgEnum("attendance_status", ["Present", "Absent", "Half Day", "Late", "On Leave"]);
 export const assetStatusEnum = pgEnum("asset_status", ["Active", "Maintenance", "Retired", "Disposed"]);
+export const productServiceEnum = pgEnum("product_service", [
+  "End point security",
+  "Email Security",
+  "EDR & XDR",
+  "Next Gen UTM",
+  "NAC",
+  "NMS",
+  "NDR",
+  "IT & OT Security",
+  "SIEM & SORE",
+  "Google",
+  "AWS",
+  "Azure & M 365",
+  "Software",
+  "Email & Colaboration",
+  "Audio Visual Solution",
+  "Web & Application"
+]);
 
 // Users table
 export const users = pgTable("users", {
@@ -41,6 +59,7 @@ export const leads = pgTable("leads", {
   assignedTo: varchar("assigned_to").references(() => users.id),
   dealValue: decimal("deal_value", { precision: 12, scale: 2 }),
   expectedClosure: timestamp("expected_closure"),
+  productService: productServiceEnum("product_service"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -55,6 +74,7 @@ export const tickets = pgTable("tickets", {
   priority: ticketPriorityEnum("priority").notNull().default("Medium"),
   assignedEngineer: varchar("assigned_engineer").references(() => users.id),
   status: ticketStatusEnum("status").notNull().default("Open"),
+  productService: productServiceEnum("product_service"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   resolvedAt: timestamp("resolved_at"),
 });
