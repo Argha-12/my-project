@@ -1,10 +1,19 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { type Lead, type Ticket, type Task, type Expense } from "@shared/schema";
-import { TrendingUp, Users, AlertCircle, CheckCircle2, DollarSign } from "lucide-react";
+import { TrendingUp, Users, AlertCircle, CheckCircle2, DollarSign, Download, Bell } from "lucide-react";
+import { exportToCSV } from "@/lib/csvExport";
+import { useToast } from "@/hooks/use-toast";
+import { Badge } from "@/components/ui/badge";
 
 export default function AnalyticsPage() {
+  const [timePeriod, setTimePeriod] = useState("all");
+  const { toast } = useToast();
+
   const { data: leads } = useQuery<Lead[]>({
     queryKey: ["/api/leads"],
   });
@@ -20,6 +29,103 @@ export default function AnalyticsPage() {
   const { data: expenses } = useQuery<Expense[]>({
     queryKey: ["/api/expenses"],
   });
+
+  // Helper function to filter data by time period
+  const filterByTimePeriod = (date: string | Date | undefined): boolean => {
+    if (!date || timePeriod === "all") return true;
+    
+    const itemDate = new Date(date);
+    const now = new Date();
+    const daysDiff = Math.floor((now.getTime() - itemDate.getTime()) / (1000 * 60 * 60 * 24));
+    
+    switch (timePeriod) {
+      case "weekly": return daysDiff <= 7;
+      case "monthly": return daysDiff <= 30;
+      case "quarterly": return daysDiff <= 90;
+      case "yearly": return daysDiff <= 365;
+      default: return true;
+    }
+  };
+
+  // Check for unattended tickets (over 24 hours)
+  const unattendedTickets = tickets?.filter(ticket => {
+    if (ticket.status === "Closed" || ticket.status === "Resolved") return false;
+    const createdDate = new Date(ticket.createdAt);
+    const hoursDiff = (new Date().getTime() - createdDate.getTime()) / (1000 * 60 * 60);
+    return hoursDiff > 24;
+  }) || [];
+
+  // Export Sales Report
+  const exportSalesReport = () => {
+    if (!leads || leads.length === 0) {
+      toast({ title: "No data", description: "No sales data to export", variant: "destructive" });
+      return;
+    }
+
+    const filteredLeads = leads.filter(l => filterByTimePeriod(l.createdAt));
+    const exportData = filteredLeads.map(lead => ({
+      'Lead Name': lead.leadName,
+      'Company': lead.company,
+      'Status': lead.status,
+      'Deal Value': lead.dealValue || '0',
+      'Expected Closure': lead.expectedClosure ? new Date(lead.expectedClosure).toLocaleDateString() : 'Not set',
+      'Product/Service': lead.productService || 'Not specified',
+      'Created Date': new Date(lead.createdAt).toLocaleDateString(),
+    }));
+
+    const periodLabel = timePeriod === 'all' ? 'All_Time' : timePeriod.charAt(0).toUpperCase() + timePeriod.slice(1);
+    exportToCSV(exportData, `Sales_Report_${periodLabel}_${new Date().toISOString().split('T')[0]}`);
+    toast({ title: "Success", description: `Sales report exported successfully (${filteredLeads.length} records)` });
+  };
+
+  // Export Support Report
+  const exportSupportReport = () => {
+    if (!tickets || tickets.length === 0) {
+      toast({ title: "No data", description: "No support data to export", variant: "destructive" });
+      return;
+    }
+
+    const filteredTickets = tickets.filter(t => filterByTimePeriod(t.createdAt));
+    const exportData = filteredTickets.map(ticket => ({
+      'Ticket ID': ticket.id,
+      'Title': ticket.title,
+      'Customer': ticket.customerName,
+      'Status': ticket.status,
+      'Priority': ticket.priority,
+      'Category': ticket.issueCategory,
+      'Product/Service': ticket.productService || 'Not specified',
+      'Assigned To': ticket.assignedEngineer || 'Unassigned',
+      'Created Date': new Date(ticket.createdAt).toLocaleDateString(),
+      'Resolution Date': ticket.resolutionDate ? new Date(ticket.resolutionDate).toLocaleDateString() : 'Not resolved',
+    }));
+
+    const periodLabel = timePeriod === 'all' ? 'All_Time' : timePeriod.charAt(0).toUpperCase() + timePeriod.slice(1);
+    exportToCSV(exportData, `Support_Report_${periodLabel}_${new Date().toISOString().split('T')[0]}`);
+    toast({ title: "Success", description: `Support report exported successfully (${filteredTickets.length} records)` });
+  };
+
+  // Export Priority-based Support Report
+  const exportPriorityReport = () => {
+    if (!tickets || tickets.length === 0) {
+      toast({ title: "No data", description: "No ticket data to export", variant: "destructive" });
+      return;
+    }
+
+    const filteredTickets = tickets.filter(t => filterByTimePeriod(t.createdAt));
+    const l1Tickets = filteredTickets.filter(t => t.priority === "Low");
+    const l2Tickets = filteredTickets.filter(t => t.priority === "Medium");
+    const l3Tickets = filteredTickets.filter(t => t.priority === "High" || t.priority === "Critical");
+
+    const exportData = [
+      { 'Priority Level': 'L1 (Low)', 'Count': l1Tickets.length, 'Open': l1Tickets.filter(t => t.status === 'Open').length, 'Closed': l1Tickets.filter(t => t.status === 'Closed').length },
+      { 'Priority Level': 'L2 (Medium)', 'Count': l2Tickets.length, 'Open': l2Tickets.filter(t => t.status === 'Open').length, 'Closed': l2Tickets.filter(t => t.status === 'Closed').length },
+      { 'Priority Level': 'L3 (High/Critical)', 'Count': l3Tickets.length, 'Open': l3Tickets.filter(t => t.status === 'Open').length, 'Closed': l3Tickets.filter(t => t.status === 'Closed').length },
+    ];
+
+    const periodLabel = timePeriod === 'all' ? 'All_Time' : timePeriod.charAt(0).toUpperCase() + timePeriod.slice(1);
+    exportToCSV(exportData, `Priority_Report_${periodLabel}_${new Date().toISOString().split('T')[0]}`);
+    toast({ title: "Success", description: "Priority-based report exported successfully" });
+  };
 
   // Sales Pipeline Data
   const salesPipelineData = [
@@ -76,9 +182,61 @@ export default function AnalyticsPage() {
 
   return (
     <div className="p-8 space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold" data-testid="text-analytics-title">Analytics Dashboard</h1>
-        <p className="text-muted-foreground">Business intelligence and performance metrics</p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold" data-testid="text-analytics-title">Analytics Dashboard</h1>
+          <p className="text-muted-foreground">Business intelligence and performance metrics</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Select value={timePeriod} onValueChange={setTimePeriod}>
+            <SelectTrigger className="w-[180px]" data-testid="select-time-period">
+              <SelectValue placeholder="Select period" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Time</SelectItem>
+              <SelectItem value="weekly">Last 7 Days</SelectItem>
+              <SelectItem value="monthly">Last 30 Days</SelectItem>
+              <SelectItem value="quarterly">Last 90 Days</SelectItem>
+              <SelectItem value="yearly">Last Year</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* Unattended Tickets Alert */}
+      {unattendedTickets.length > 0 && (
+        <Card className="border-destructive">
+          <CardContent className="flex items-center gap-3 p-4">
+            <Bell className="w-5 h-5 text-destructive" />
+            <div className="flex-1">
+              <p className="font-semibold text-destructive" data-testid="text-alert-message">
+                Alert: {unattendedTickets.length} ticket{unattendedTickets.length > 1 ? 's' : ''} unattended for over 24 hours!
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {unattendedTickets.map(t => t.title).join(', ')}
+              </p>
+            </div>
+            <Badge variant="destructive" data-testid="badge-unattended-count">
+              {unattendedTickets.length}
+            </Badge>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Export Buttons */}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" onClick={exportSalesReport} data-testid="button-export-sales">
+          <Download className="w-4 h-4 mr-2" />
+          Export Sales Report
+        </Button>
+        <Button variant="outline" onClick={exportSupportReport} data-testid="button-export-support">
+          <Download className="w-4 h-4 mr-2" />
+          Export Support Report
+        </Button>
+        <Button variant="outline" onClick={exportPriorityReport} data-testid="button-export-priority">
+          <Download className="w-4 h-4 mr-2" />
+          Export Priority Report
+        </Button>
       </div>
 
       {/* KPI Cards */}
