@@ -9,15 +9,147 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
+import { Badge } from "@/components/ui/badge";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertCustomerSchema, type Customer, type User } from "@shared/schema";
+import { insertCustomerSchema, type Customer, type User, type Ticket } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Trash2, Building2, Mail, Phone, MapPin, Download, Copy } from "lucide-react";
+import { Plus, Trash2, Building2, Mail, Phone, MapPin, Download, Copy, History, Calendar, AlertCircle } from "lucide-react";
 import { exportToCSV } from "@/lib/csvExport";
+import { format } from "date-fns";
 
 const leadSources = ["Website", "Referral", "Cold Call", "Partner", "Trade Show", "Advertisement", "Social Media", "Other"];
+
+const priorityColors = {
+  Low: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+  Medium: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
+  High: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
+  Critical: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+};
+
+const statusColors = {
+  Open: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
+  "In Progress": "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
+  Resolved: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  Closed: "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200",
+};
+
+function SupportHistoryDialog({ customer, users }: { customer: Customer; users: User[] | undefined }) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const { data: tickets, isLoading } = useQuery<Ticket[]>({
+    queryKey: ["/api/customers", customer.id, "tickets"],
+    queryFn: async () => {
+      const response = await fetch(`/api/customers/${customer.id}/tickets`);
+      if (!response.ok) throw new Error("Failed to fetch support history");
+      return response.json();
+    },
+    enabled: isOpen,
+  });
+
+  const userMap = new Map(users?.map(u => [u.id, u.name]) || []);
+
+  // Sort tickets by date (newest first)
+  const sortedTickets = tickets?.slice().sort((a, b) => 
+    new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  ) || [];
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>
+        <Button 
+          variant="outline" 
+          size="sm"
+          className="w-full mt-2"
+          data-testid={`button-support-history-${customer.id}`}
+        >
+          <History className="w-4 h-4 mr-2" />
+          Support History
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Support History - {customer.name}</DialogTitle>
+          <p className="text-sm text-muted-foreground">{customer.company}</p>
+        </DialogHeader>
+        
+        <div className="space-y-4 mt-4">
+          {isLoading ? (
+            <div className="text-center py-8 text-muted-foreground">Loading support history...</div>
+          ) : sortedTickets.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <AlertCircle className="w-12 h-12 mx-auto mb-2 opacity-50" />
+              <p>No support tickets found for this customer</p>
+            </div>
+          ) : (
+            sortedTickets.map((ticket) => (
+              <Card key={ticket.id} className="hover-elevate" data-testid={`ticket-card-${ticket.id}`}>
+                <CardHeader className="pb-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1">
+                      <CardTitle className="text-base" data-testid={`ticket-title-${ticket.id}`}>
+                        {ticket.title}
+                      </CardTitle>
+                      <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
+                        <Calendar className="w-3 h-3" />
+                        <span data-testid={`ticket-date-${ticket.id}`}>
+                          {format(new Date(ticket.createdAt), "PPP 'at' p")}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <Badge 
+                        className={priorityColors[ticket.priority as keyof typeof priorityColors]}
+                        data-testid={`ticket-priority-${ticket.id}`}
+                      >
+                        {ticket.priority}
+                      </Badge>
+                      <Badge 
+                        className={statusColors[ticket.status as keyof typeof statusColors]}
+                        data-testid={`ticket-status-${ticket.id}`}
+                      >
+                        {ticket.status}
+                      </Badge>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-2 text-sm">
+                  <div>
+                    <span className="font-semibold">Category: </span>
+                    <span data-testid={`ticket-category-${ticket.id}`}>{ticket.issueCategory}</span>
+                  </div>
+                  <div>
+                    <span className="font-semibold">Description: </span>
+                    <p className="text-muted-foreground mt-1" data-testid={`ticket-description-${ticket.id}`}>
+                      {ticket.description}
+                    </p>
+                  </div>
+                  {ticket.assignedEngineer && (
+                    <div>
+                      <span className="font-semibold">Engineer: </span>
+                      <span data-testid={`ticket-engineer-${ticket.id}`}>
+                        {userMap.get(ticket.assignedEngineer) || "Unknown"}
+                      </span>
+                    </div>
+                  )}
+                  {ticket.resolvedAt && (
+                    <div className="pt-2 border-t">
+                      <span className="font-semibold text-green-600 dark:text-green-400">Resolved: </span>
+                      <span data-testid={`ticket-resolved-${ticket.id}`}>
+                        {format(new Date(ticket.resolvedAt), "PPP 'at' p")}
+                      </span>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            ))
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 export default function CustomersPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -812,6 +944,7 @@ export default function CustomersPage() {
                   Assigned to: {userMap.get(customer.assignedTo)}
                 </div>
               )}
+              <SupportHistoryDialog customer={customer} users={users} />
             </CardContent>
           </Card>
         ))}
