@@ -15,9 +15,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertCustomerSchema, type Customer, type User, type Ticket } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Trash2, Building2, Mail, Phone, MapPin, Download, Copy, History, Calendar, AlertCircle } from "lucide-react";
+import { Plus, Trash2, Building2, Mail, Phone, MapPin, Download, Copy, History, Calendar, AlertCircle, Upload, FileDown } from "lucide-react";
 import { exportToCSV } from "@/lib/csvExport";
 import { format } from "date-fns";
+import Papa from "papaparse";
 
 const leadSources = ["Website", "Referral", "Cold Call", "Partner", "Trade Show", "Advertisement", "Social Media", "Other"];
 
@@ -148,6 +149,7 @@ function SupportHistoryDialog({ customer, users }: { customer: Customer; users: 
 
 export default function CustomersPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
   const { toast } = useToast();
 
   const { data: customers } = useQuery<Customer[]>({
@@ -280,6 +282,112 @@ export default function CustomersPage() {
     toast({ title: "Address Copied", description: "Mailing address copied to other address" });
   };
 
+  const downloadSampleCSV = () => {
+    const sampleData = [
+      {
+        'First Name': 'John',
+        'Last Name': 'Doe',
+        'Full Name': 'John Doe',
+        Company: 'Acme Corp',
+        Email: 'john@acme.com',
+        Phone: '+1-555-0100',
+        Mobile: '+1-555-0101',
+        'Other Phone': '',
+        'Home Phone': '',
+        Fax: '',
+        Title: 'CTO',
+        Department: 'Technology',
+        'Mailing Street': '123 Main St',
+        'Other Street': '',
+        'Mailing City': 'New York',
+        'Other City': '',
+        'Mailing State': 'NY',
+        'Other State': '',
+        'Mailing Zip': '10001',
+        'Other Zip': '',
+        'Mailing Country': 'USA',
+        'Other Country': '',
+        'Lead Source': 'Website',
+        Description: 'Sample customer description',
+      },
+    ];
+
+    exportToCSV(sampleData, 'customer_import_sample');
+    toast({ title: 'Success', description: 'Sample CSV template downloaded' });
+  };
+
+  const importMutation = useMutation({
+    mutationFn: (data: any[]) => apiRequest('POST', '/api/customers/bulk-import', { customers: data }),
+    onSuccess: (result: any) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/customers'] });
+      toast({
+        title: 'Success',
+        description: `Imported ${result.imported} customers successfully`,
+      });
+      setIsImporting(false);
+    },
+    onError: (error: any) => {
+      toast({
+        title: 'Error',
+        description: error.message || 'Failed to import customers',
+        variant: 'destructive',
+      });
+      setIsImporting(false);
+    },
+  });
+
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setIsImporting(true);
+
+    Papa.parse(file, {
+      header: true,
+      skipEmptyLines: true,
+      complete: (results) => {
+        const customers = results.data.map((row: any) => ({
+          firstName: row['First Name'] || '',
+          lastName: row['Last Name'] || '',
+          name: row['Full Name'] || row['First Name'] + ' ' + row['Last Name'] || '',
+          company: row['Company'] || '',
+          email: row['Email'] || '',
+          phone: row['Phone'] || null,
+          mobile: row['Mobile'] || null,
+          otherPhone: row['Other Phone'] || null,
+          homePhone: row['Home Phone'] || null,
+          fax: row['Fax'] || null,
+          title: row['Title'] || null,
+          department: row['Department'] || null,
+          address: row['Mailing Street'] || null,
+          otherAddress: row['Other Street'] || null,
+          city: row['Mailing City'] || null,
+          otherCity: row['Other City'] || null,
+          state: row['Mailing State'] || null,
+          otherState: row['Other State'] || null,
+          zipCode: row['Mailing Zip'] || null,
+          otherZipCode: row['Other Zip'] || null,
+          country: row['Mailing Country'] || null,
+          otherCountry: row['Other Country'] || null,
+          leadSource: row['Lead Source'] || null,
+          description: row['Description'] || null,
+        }));
+
+        importMutation.mutate(customers);
+      },
+      error: () => {
+        toast({
+          title: 'Error',
+          description: 'Failed to parse CSV file',
+          variant: 'destructive',
+        });
+        setIsImporting(false);
+      },
+    });
+
+    event.target.value = '';
+  };
+
   return (
     <div className="p-8 space-y-6">
       <div className="flex items-center justify-between">
@@ -288,6 +396,23 @@ export default function CustomersPage() {
           <p className="text-muted-foreground">Manage customer relationships and contacts</p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={downloadSampleCSV} data-testid="button-download-sample">
+            <FileDown className="w-4 h-4 mr-2" />
+            Download Sample CSV
+          </Button>
+          <Button variant="outline" asChild data-testid="button-import">
+            <label className="cursor-pointer">
+              <Upload className="w-4 h-4 mr-2" />
+              {isImporting ? 'Importing...' : 'Import CSV'}
+              <input
+                type="file"
+                accept=".csv"
+                className="hidden"
+                onChange={handleFileUpload}
+                disabled={isImporting}
+              />
+            </label>
+          </Button>
           <Button variant="outline" onClick={handleExport} data-testid="button-export">
             <Download className="w-4 h-4 mr-2" />
             Export CSV
