@@ -462,12 +462,12 @@ export default function Leads() {
             <div>
               <label className="text-sm font-medium">Assign to</label>
               <Select 
-                value={selectedLead?.assignedTo || ""}
+                value={selectedLead?.assignedTo || "unassigned"}
                 onValueChange={(value) => {
                   if (selectedLead) {
                     assignMutation.mutate({
                       leadId: selectedLead.id,
-                      assignedTo: value || null
+                      assignedTo: value === "unassigned" ? null : value
                     });
                   }
                 }}
@@ -476,7 +476,7 @@ export default function Leads() {
                   <SelectValue placeholder="Select user" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">Unassign</SelectItem>
+                  <SelectItem value="unassigned">Unassign</SelectItem>
                   {users?.filter(u => 
                     u.hierarchyLevel === "Executive" || 
                     u.hierarchyLevel === "Manager" ||
