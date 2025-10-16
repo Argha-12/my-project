@@ -741,6 +741,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/customers/bulk-import", authMiddleware, async (req, res) => {
+    try {
+      const { customers } = req.body;
+      
+      if (!Array.isArray(customers)) {
+        return res.status(400).json({ error: "Invalid data format" });
+      }
+
+      let imported = 0;
+      const errors = [];
+
+      for (const customerData of customers) {
+        try {
+          const validated = insertCustomerSchema.parse(customerData);
+          await storage.createCustomer(validated);
+          imported++;
+        } catch (error) {
+          errors.push({
+            customer: customerData.name || customerData.email,
+            error: error instanceof Error ? error.message : "Validation failed"
+          });
+        }
+      }
+
+      res.json({
+        imported,
+        total: customers.length,
+        errors: errors.length > 0 ? errors : undefined
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to import customers" });
+    }
+  });
+
   app.patch("/api/customers/:id", authMiddleware, async (req, res) => {
     try {
       const customer = await storage.updateCustomer(req.params.id, req.body);
