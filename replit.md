@@ -44,6 +44,17 @@ Preferred communication style: Simple, everyday language.
   - PATCH /api/expenses/:id/reject - Rejects expense with hierarchy validation
 - **Helper Functions**: Uses getAccessibleUserIds() from server/hierarchy.ts for consistent access control
 
+### Lead Assignment and Reassignment ✅
+- **Manager Assignment**: Managers and Management can assign leads to executives or other managers
+- **UI Enhancement**: Lead cards display assigned user name
+- **Reassignment Controls**: Click "Assign" or "Reassign" button on lead cards to change assignment
+- **Backend Validation**: Only managers, management, and admins can assign/reassign leads
+- **Target Validation**: Leads can only be assigned to executives, managers, or management
+- **API Endpoints**:
+  - POST /api/leads - Creates lead with optional assignment (validates assigner permissions)
+  - PATCH /api/leads/:id/assign - Assigns/reassigns lead with hierarchy validation
+- **Access Control**: Ensures only authorized users can perform lead assignments
+
 ### Ticket Notifications (Partial) 🔄
 - **Schema Updated**: Added customerEmail and customerMobile fields to tickets table
 - **Form Enhanced**: Ticket creation form now includes customer email and mobile inputs
