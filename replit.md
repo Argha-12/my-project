@@ -8,6 +8,18 @@ The platform combines the enterprise capabilities of Salesforce and Zoho CRM wit
 
 ## Recent Changes (October 2025)
 
+### Hierarchical Access Control System 🔄 (In Progress)
+- **4-Level Hierarchy**: Executive → Manager → Management → Super Admin
+- **Database Schema**: Added hierarchy_level enum and column to users table
+- **Hierarchy Logic**: Core access control functions for data filtering and permissions
+- **User Management UI**: Hierarchy level selection for Sales/Support roles with visual badges
+- **Access Control Rules**:
+  - Executives: See only their own data
+  - Managers: See all Executive data + their own, download Executive reports
+  - Management: See Manager + Executive data, download all subordinate reports
+  - Super Admin: Full access to all data and reports
+- **Pending**: Data filtering implementation, dashboard alerts, email notifications, report downloads
+
 ### User Management System ✅
 - **Admin-Only Access**: User management restricted to Admin role with middleware protection
 - **User Hierarchy**: Added reportsTo field for organizational structure and manager relationships
