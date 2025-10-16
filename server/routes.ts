@@ -312,6 +312,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Bulk import leads
+  app.post("/api/leads/bulk-import", authMiddleware, async (req, res) => {
+    try {
+      const leadsData = req.body;
+      
+      if (!Array.isArray(leadsData)) {
+        return res.status(400).json({ error: "Request body must be an array of leads" });
+      }
+
+      const results = {
+        success: 0,
+        failed: 0,
+        errors: [] as string[]
+      };
+
+      for (const leadData of leadsData) {
+        try {
+          const validated = insertLeadSchema.parse({
+            leadName: leadData.leadName,
+            company: leadData.company,
+            contactEmail: leadData.contactEmail,
+            contactPhone: leadData.contactPhone || null,
+            status: leadData.status || "New",
+            dealValue: leadData.dealValue || null,
+            expectedClosure: leadData.expectedClosure ? new Date(leadData.expectedClosure) : null,
+            productService: leadData.productService || null,
+          });
+          
+          await storage.createLead(validated);
+          results.success++;
+        } catch (error) {
+          results.failed++;
+          results.errors.push(`Failed to import lead "${leadData.leadName}": ${error instanceof Error ? error.message : 'Unknown error'}`);
+        }
+      }
+
+      res.json(results);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to process bulk import" });
+    }
+  });
+
   // Tickets routes
   app.get("/api/tickets", authMiddleware, async (_req, res) => {
     try {
