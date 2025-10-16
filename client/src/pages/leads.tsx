@@ -36,6 +36,24 @@ import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const leadStatuses = ["New", "Qualified", "Proposal", "Negotiation", "Won", "Lost"];
+const productServices = [
+  "End point security",
+  "Email Security",
+  "EDR & XDR",
+  "Next Gen UTM",
+  "NAC",
+  "NMS",
+  "NDR",
+  "IT & OT Security",
+  "SIEM & SORE",
+  "Google",
+  "AWS",
+  "Azure & M 365",
+  "Software",
+  "Email & Colaboration",
+  "Audio Visual Solution",
+  "Web & Application"
+];
 
 export default function Leads() {
   const [open, setOpen] = useState(false);
@@ -62,6 +80,7 @@ export default function Leads() {
       assignedTo: "",
       dealValue: "",
       expectedClosure: undefined,
+      productService: "",
     },
   });
 
@@ -196,6 +215,31 @@ export default function Leads() {
                     )}
                   />
                 </div>
+
+                <FormField
+                  control={form.control}
+                  name="productService"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Product / Service</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || ""}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-product-service">
+                            <SelectValue placeholder="Select product/service" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {productServices.map((product) => (
+                            <SelectItem key={product} value={product}>
+                              {product}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
@@ -334,6 +378,11 @@ export default function Leads() {
                           {lead.leadName}
                         </p>
                         <p className="text-xs text-muted-foreground mb-2">{lead.company}</p>
+                        {lead.productService && (
+                          <p className="text-xs text-muted-foreground mb-1">
+                            {lead.productService}
+                          </p>
+                        )}
                         {lead.dealValue && (
                           <p className="text-sm font-semibold text-primary">
                             ₹{parseFloat(lead.dealValue).toLocaleString("en-IN")}
