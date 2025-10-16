@@ -143,6 +143,8 @@ export const employees = pgTable("employees", {
   dateOfBirth: date("date_of_birth"),
   emergencyContact: text("emergency_contact"),
   emergencyContactPhone: text("emergency_contact_phone"),
+  primaryManagerId: varchar("primary_manager_id").references(() => employees.id), // Primary reporting manager
+  secondaryManagerId: varchar("secondary_manager_id").references(() => employees.id), // Secondary manager for dual reporting
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
