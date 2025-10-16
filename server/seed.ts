@@ -1,13 +1,14 @@
 import { storage } from "./storage";
+import { hashPassword } from "./auth";
 
 async function seed() {
   console.log("🌱 Seeding database...");
 
   try {
-    // Create demo users
+    // Create demo users with hashed passwords
     const user1 = await storage.createUser({
       username: "admin",
-      password: "admin123",
+      password: await hashPassword("admin123"),
       name: "Admin User",
       email: "admin@smartcrm.com",
       role: "Admin",
@@ -15,7 +16,7 @@ async function seed() {
 
     const user2 = await storage.createUser({
       username: "sales",
-      password: "sales123",
+      password: await hashPassword("sales123"),
       name: "Sarah Johnson",
       email: "sarah@smartcrm.com",
       role: "Sales",
@@ -23,7 +24,7 @@ async function seed() {
 
     const user3 = await storage.createUser({
       username: "support",
-      password: "support123",
+      password: await hashPassword("support123"),
       name: "Mike Chen",
       email: "mike@smartcrm.com",
       role: "Support",

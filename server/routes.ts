@@ -9,10 +9,108 @@ import {
   insertExpenseSchema, 
   insertEmployeeSchema 
 } from "@shared/schema";
+import { 
+  generateToken, 
+  hashPassword, 
+  comparePassword, 
+  authMiddleware, 
+  optionalAuthMiddleware,
+  type AuthRequest 
+} from "./auth";
+import { z } from "zod";
+
+const loginSchema = z.object({
+  username: z.string().min(1),
+  password: z.string().min(1),
+});
+
+const registerSchema = z.object({
+  username: z.string().min(3),
+  password: z.string().min(6),
+  name: z.string().min(1),
+  email: z.string().email(),
+  role: z.enum(["Admin", "Sales", "Support", "HR"]).optional(),
+});
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth routes
+  app.post("/api/auth/login", async (req, res) => {
+    try {
+      const { username, password } = loginSchema.parse(req.body);
+      
+      const user = await storage.getUserByUsername(username);
+      if (!user) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      const isValid = await comparePassword(password, user.password);
+      if (!isValid) {
+        return res.status(401).json({ error: "Invalid credentials" });
+      }
+
+      const token = generateToken(user);
+      
+      const { password: _, ...userWithoutPassword } = user;
+      
+      res.json({ 
+        user: userWithoutPassword, 
+        token 
+      });
+    } catch (error) {
+      res.status(400).json({ error: "Invalid login data" });
+    }
+  });
+
+  app.post("/api/auth/register", async (req, res) => {
+    try {
+      const data = registerSchema.parse(req.body);
+      
+      const existingUser = await storage.getUserByUsername(data.username);
+      if (existingUser) {
+        return res.status(400).json({ error: "Username already exists" });
+      }
+
+      const hashedPassword = await hashPassword(data.password);
+      
+      const user = await storage.createUser({
+        ...data,
+        password: hashedPassword,
+        role: data.role || "Sales",
+      });
+
+      const token = generateToken(user);
+      
+      const { password: _, ...userWithoutPassword } = user;
+      
+      res.status(201).json({ 
+        user: userWithoutPassword, 
+        token 
+      });
+    } catch (error) {
+      res.status(400).json({ error: "Invalid registration data" });
+    }
+  });
+
+  app.get("/api/auth/me", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      
+      const user = await storage.getUser(req.user.id);
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
+      const { password: _, ...userWithoutPassword } = user;
+      res.json(userWithoutPassword);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch user" });
+    }
+  });
+
   // Users routes
-  app.get("/api/users", async (_req, res) => {
+  app.get("/api/users", authMiddleware, async (_req, res) => {
     try {
       const users = await storage.getAllUsers();
       res.json(users);
@@ -44,7 +142,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Leads routes
-  app.get("/api/leads", async (_req, res) => {
+  app.get("/api/leads", authMiddleware, async (_req, res) => {
     try {
       const leads = await storage.getAllLeads();
       res.json(leads);
@@ -65,7 +163,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/leads", async (req, res) => {
+  app.post("/api/leads", authMiddleware, async (req, res) => {
     try {
       const validated = insertLeadSchema.parse(req.body);
       const lead = await storage.createLead(validated);
@@ -75,7 +173,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/leads/:id", async (req, res) => {
+  app.patch("/api/leads/:id", authMiddleware, async (req, res) => {
     try {
       const lead = await storage.updateLead(req.params.id, req.body);
       if (!lead) {
@@ -87,7 +185,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/leads/:id", async (req, res) => {
+  app.delete("/api/leads/:id", authMiddleware, async (req, res) => {
     try {
       await storage.deleteLead(req.params.id);
       res.status(204).send();
@@ -97,7 +195,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Tickets routes
-  app.get("/api/tickets", async (_req, res) => {
+  app.get("/api/tickets", authMiddleware, async (_req, res) => {
     try {
       const tickets = await storage.getAllTickets();
       res.json(tickets);
@@ -118,7 +216,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/tickets", async (req, res) => {
+  app.post("/api/tickets", authMiddleware, async (req, res) => {
     try {
       const validated = insertTicketSchema.parse(req.body);
       const ticket = await storage.createTicket(validated);
@@ -128,7 +226,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/tickets/:id", async (req, res) => {
+  app.patch("/api/tickets/:id", authMiddleware, async (req, res) => {
     try {
       const ticket = await storage.updateTicket(req.params.id, req.body);
       if (!ticket) {
@@ -140,7 +238,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/tickets/:id", async (req, res) => {
+  app.delete("/api/tickets/:id", authMiddleware, async (req, res) => {
     try {
       await storage.deleteTicket(req.params.id);
       res.status(204).send();
@@ -150,7 +248,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Tasks routes
-  app.get("/api/tasks", async (_req, res) => {
+  app.get("/api/tasks", authMiddleware, async (_req, res) => {
     try {
       const tasks = await storage.getAllTasks();
       res.json(tasks);
@@ -171,7 +269,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/tasks", async (req, res) => {
+  app.post("/api/tasks", authMiddleware, async (req, res) => {
     try {
       const validated = insertTaskSchema.parse(req.body);
       const task = await storage.createTask(validated);
@@ -181,7 +279,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/tasks/:id", async (req, res) => {
+  app.patch("/api/tasks/:id", authMiddleware, async (req, res) => {
     try {
       const task = await storage.updateTask(req.params.id, req.body);
       if (!task) {
@@ -193,7 +291,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/tasks/:id", async (req, res) => {
+  app.delete("/api/tasks/:id", authMiddleware, async (req, res) => {
     try {
       await storage.deleteTask(req.params.id);
       res.status(204).send();
@@ -203,7 +301,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Expenses routes
-  app.get("/api/expenses", async (_req, res) => {
+  app.get("/api/expenses", authMiddleware, async (_req, res) => {
     try {
       const expenses = await storage.getAllExpenses();
       res.json(expenses);
@@ -224,7 +322,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/expenses", async (req, res) => {
+  app.post("/api/expenses", authMiddleware, async (req, res) => {
     try {
       const validated = insertExpenseSchema.parse(req.body);
       const expense = await storage.createExpense(validated);
@@ -234,7 +332,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/expenses/:id", async (req, res) => {
+  app.patch("/api/expenses/:id", authMiddleware, async (req, res) => {
     try {
       const expense = await storage.updateExpense(req.params.id, req.body);
       if (!expense) {
@@ -246,7 +344,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/expenses/:id", async (req, res) => {
+  app.delete("/api/expenses/:id", authMiddleware, async (req, res) => {
     try {
       await storage.deleteExpense(req.params.id);
       res.status(204).send();
@@ -256,7 +354,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Employees routes
-  app.get("/api/employees", async (_req, res) => {
+  app.get("/api/employees", authMiddleware, async (_req, res) => {
     try {
       const employees = await storage.getAllEmployees();
       res.json(employees);
@@ -277,7 +375,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/employees", async (req, res) => {
+  app.post("/api/employees", authMiddleware, async (req, res) => {
     try {
       const validated = insertEmployeeSchema.parse(req.body);
       const employee = await storage.createEmployee(validated);
@@ -287,7 +385,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch("/api/employees/:id", async (req, res) => {
+  app.patch("/api/employees/:id", authMiddleware, async (req, res) => {
     try {
       const employee = await storage.updateEmployee(req.params.id, req.body);
       if (!employee) {
@@ -299,7 +397,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/employees/:id", async (req, res) => {
+  app.delete("/api/employees/:id", authMiddleware, async (req, res) => {
     try {
       await storage.deleteEmployee(req.params.id);
       res.status(204).send();

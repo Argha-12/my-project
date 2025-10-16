@@ -1,5 +1,6 @@
 import { Home, Users, Ticket, CheckSquare, Receipt, Briefcase, LogOut } from "lucide-react";
 import { useLocation } from "wouter";
+import { useAuth } from "@/lib/auth";
 import {
   Sidebar,
   SidebarContent,
@@ -53,6 +54,7 @@ const menuItems = [
 
 export function AppSidebar() {
   const [location] = useLocation();
+  const { logout } = useAuth();
 
   return (
     <Sidebar>
@@ -84,7 +86,7 @@ export function AppSidebar() {
       <SidebarFooter>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton data-testid="button-logout">
+            <SidebarMenuButton onClick={logout} data-testid="button-logout">
               <LogOut className="h-5 w-5" />
               <span>Logout</span>
             </SidebarMenuButton>
