@@ -39,6 +39,24 @@ import { Skeleton } from "@/components/ui/skeleton";
 const categories = ["Network", "Cloud", "Security", "AV", "Hardware", "Software"];
 const priorities = ["Low", "Medium", "High", "Critical"];
 const statuses = ["Open", "In Progress", "Resolved", "Closed"];
+const productServices = [
+  "End point security",
+  "Email Security",
+  "EDR & XDR",
+  "Next Gen UTM",
+  "NAC",
+  "NMS",
+  "NDR",
+  "IT & OT Security",
+  "SIEM & SORE",
+  "Google",
+  "AWS",
+  "Azure & M 365",
+  "Software",
+  "Email & Colaboration",
+  "Audio Visual Solution",
+  "Web & Application"
+];
 
 export default function Tickets() {
   const [open, setOpen] = useState(false);
@@ -62,6 +80,7 @@ export default function Tickets() {
       priority: "Medium" as const,
       assignedEngineer: "",
       status: "Open" as const,
+      productService: "",
     },
   });
 
@@ -159,6 +178,31 @@ export default function Tickets() {
                     )}
                   />
                 </div>
+
+                <FormField
+                  control={form.control}
+                  name="productService"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Product / Service</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || ""}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-product-service">
+                            <SelectValue placeholder="Select product/service" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {productServices.map((product) => (
+                            <SelectItem key={product} value={product}>
+                              {product}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <FormField
                   control={form.control}
@@ -299,6 +343,9 @@ export default function Tickets() {
                     <div className="flex items-center gap-4 text-sm text-muted-foreground">
                       <span>Customer: {ticket.customerName}</span>
                       <span>Category: {ticket.issueCategory}</span>
+                      {ticket.productService && (
+                        <span>Product: {ticket.productService}</span>
+                      )}
                       <span>Created: {new Date(ticket.createdAt).toLocaleDateString()}</span>
                     </div>
                   </div>
