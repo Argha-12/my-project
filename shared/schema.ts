@@ -7,6 +7,7 @@ import { z } from "zod";
 // Enums
 export const userRoleEnum = pgEnum("user_role", ["Admin", "Sales", "Support", "HR"]);
 export const userStatusEnum = pgEnum("user_status", ["Active", "Inactive"]);
+export const hierarchyLevelEnum = pgEnum("hierarchy_level", ["Executive", "Manager", "Management", "Super Admin"]);
 export const leadStatusEnum = pgEnum("lead_status", ["New", "Qualified", "Proposal", "Negotiation", "Won", "Lost"]);
 export const ticketPriorityEnum = pgEnum("ticket_priority", ["Low", "Medium", "High", "Critical"]);
 export const ticketStatusEnum = pgEnum("ticket_status", ["Open", "In Progress", "Resolved", "Closed"]);
@@ -47,6 +48,7 @@ export const users = pgTable("users", {
   email: text("email").notNull().unique(),
   role: userRoleEnum("role").notNull().default("Sales"),
   status: userStatusEnum("status").notNull().default("Active"),
+  hierarchyLevel: hierarchyLevelEnum("hierarchy_level"), // For Sales/Support roles
   reportsTo: varchar("reports_to"),
   department: text("department"),
   phoneNumber: text("phone_number"),
