@@ -31,6 +31,7 @@ export interface IStorage {
   // Tickets
   getTicket(id: string): Promise<Ticket | undefined>;
   getAllTickets(): Promise<Ticket[]>;
+  getCustomerTickets(customerId: string): Promise<Ticket[]>; // Get tickets by customer
   createTicket(ticket: InsertTicket): Promise<Ticket>;
   updateTicket(id: string, ticket: Partial<InsertTicket>): Promise<Ticket | undefined>;
   deleteTicket(id: string): Promise<void>;
@@ -141,6 +142,10 @@ export class DatabaseStorage implements IStorage {
 
   async getAllTickets(): Promise<Ticket[]> {
     return await db.select().from(tickets);
+  }
+
+  async getCustomerTickets(customerId: string): Promise<Ticket[]> {
+    return await db.select().from(tickets).where(eq(tickets.customerId, customerId));
   }
 
   async createTicket(insertTicket: InsertTicket): Promise<Ticket> {

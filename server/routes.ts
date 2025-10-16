@@ -673,6 +673,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get customer support history
+  app.get("/api/customers/:id/tickets", authMiddleware, async (req, res) => {
+    try {
+      const tickets = await storage.getCustomerTickets(req.params.id);
+      res.json(tickets);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch customer support history" });
+    }
+  });
+
   app.post("/api/customers", authMiddleware, async (req, res) => {
     try {
       const validated = insertCustomerSchema.parse(req.body);
