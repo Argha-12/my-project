@@ -75,6 +75,8 @@ export const tickets = pgTable("tickets", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   title: text("title").notNull(),
   customerName: text("customer_name").notNull(),
+  customerEmail: text("customer_email"), // Customer email for notifications
+  customerMobile: text("customer_mobile"), // Customer mobile for WhatsApp/SMS
   customerId: varchar("customer_id").references(() => customers.id), // Link to customers
   issueCategory: text("issue_category").notNull(),
   description: text("description").notNull(),
