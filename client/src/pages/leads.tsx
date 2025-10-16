@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Download } from "lucide-react";
+import { Plus, Download, UserPlus } from "lucide-react";
 import { exportToCSV } from "@/lib/csvExport";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
+import { useAuth } from "@/lib/auth";
 import {
   Dialog,
   DialogContent,
@@ -57,7 +58,10 @@ const productServices = [
 
 export default function Leads() {
   const [open, setOpen] = useState(false);
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false);
+  const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const { data: leads, isLoading } = useQuery<Lead[]>({
     queryKey: ["/api/leads"],
@@ -92,8 +96,24 @@ export default function Leads() {
       setOpen(false);
       form.reset();
     },
-    onError: () => {
-      toast({ title: "Error", description: "Failed to create lead", variant: "destructive" });
+    onError: (error: any) => {
+      const message = error?.message || "Failed to create lead";
+      toast({ title: "Error", description: message, variant: "destructive" });
+    },
+  });
+
+  const assignMutation = useMutation({
+    mutationFn: ({ leadId, assignedTo }: { leadId: string; assignedTo: string | null }) => 
+      apiRequest("PATCH", `/api/leads/${leadId}/assign`, { assignedTo }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+      toast({ title: "Success", description: "Lead assigned successfully" });
+      setAssignDialogOpen(false);
+      setSelectedLead(null);
+    },
+    onError: (error: any) => {
+      const message = error?.message || "Failed to assign lead";
+      toast({ title: "Error", description: message, variant: "destructive" });
     },
   });
 
@@ -371,32 +391,107 @@ export default function Leads() {
                 {leadsByStatus[status].length === 0 ? (
                   <p className="text-xs text-muted-foreground text-center py-4">No leads</p>
                 ) : (
-                  leadsByStatus[status].map((lead) => (
-                    <Card key={lead.id} className="hover-elevate" data-testid={`card-lead-${lead.id}`}>
-                      <CardContent className="p-3">
-                        <p className="font-medium text-sm mb-1" data-testid={`text-lead-name-${lead.id}`}>
-                          {lead.leadName}
-                        </p>
-                        <p className="text-xs text-muted-foreground mb-2">{lead.company}</p>
-                        {lead.productService && (
-                          <p className="text-xs text-muted-foreground mb-1">
-                            {lead.productService}
+                  leadsByStatus[status].map((lead) => {
+                    const assignedUser = users?.find(u => u.id === lead.assignedTo);
+                    const canAssign = user?.role === "Admin" || 
+                                     user?.hierarchyLevel === "Manager" ||
+                                     user?.hierarchyLevel === "Management" ||
+                                     user?.hierarchyLevel === "Super Admin";
+                    
+                    return (
+                      <Card key={lead.id} className="hover-elevate" data-testid={`card-lead-${lead.id}`}>
+                        <CardContent className="p-3">
+                          <p className="font-medium text-sm mb-1" data-testid={`text-lead-name-${lead.id}`}>
+                            {lead.leadName}
                           </p>
-                        )}
-                        {lead.dealValue && (
-                          <p className="text-sm font-semibold text-primary">
-                            ₹{parseFloat(lead.dealValue).toLocaleString("en-IN")}
-                          </p>
-                        )}
-                      </CardContent>
-                    </Card>
-                  ))
+                          <p className="text-xs text-muted-foreground mb-2">{lead.company}</p>
+                          {lead.productService && (
+                            <p className="text-xs text-muted-foreground mb-1">
+                              {lead.productService}
+                            </p>
+                          )}
+                          {lead.dealValue && (
+                            <p className="text-sm font-semibold text-primary mb-2">
+                              ₹{parseFloat(lead.dealValue).toLocaleString("en-IN")}
+                            </p>
+                          )}
+                          {assignedUser && (
+                            <p className="text-xs text-muted-foreground mb-2">
+                              Assigned to: {assignedUser.name}
+                            </p>
+                          )}
+                          {canAssign && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="w-full gap-1 mt-2"
+                              onClick={() => {
+                                setSelectedLead(lead);
+                                setAssignDialogOpen(true);
+                              }}
+                              data-testid={`button-assign-${lead.id}`}
+                            >
+                              <UserPlus className="h-3 w-3" />
+                              {lead.assignedTo ? "Reassign" : "Assign"}
+                            </Button>
+                          )}
+                        </CardContent>
+                      </Card>
+                    );
+                  })
                 )}
               </CardContent>
             </Card>
           ))}
         </div>
       )}
+
+      {/* Assignment Dialog */}
+      <Dialog open={assignDialogOpen} onOpenChange={setAssignDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {selectedLead?.assignedTo ? "Reassign Lead" : "Assign Lead"}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm font-medium mb-1">Lead: {selectedLead?.leadName}</p>
+              <p className="text-sm text-muted-foreground">{selectedLead?.company}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Assign to</label>
+              <Select 
+                value={selectedLead?.assignedTo || ""}
+                onValueChange={(value) => {
+                  if (selectedLead) {
+                    assignMutation.mutate({
+                      leadId: selectedLead.id,
+                      assignedTo: value || null
+                    });
+                  }
+                }}
+              >
+                <SelectTrigger className="mt-2" data-testid="select-assign-user">
+                  <SelectValue placeholder="Select user" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">Unassign</SelectItem>
+                  {users?.filter(u => 
+                    u.hierarchyLevel === "Executive" || 
+                    u.hierarchyLevel === "Manager" ||
+                    u.hierarchyLevel === "Management"
+                  ).map((user) => (
+                    <SelectItem key={user.id} value={user.id}>
+                      {user.name} ({user.hierarchyLevel})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
