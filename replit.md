@@ -8,6 +8,33 @@ SmartCRM is a SaaS CRM platform designed for IT System Integrators, streamlining
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes (October 2025)
+
+### Employee Reporting Structure ✅
+- **Primary Reporting Manager**: Each employee can report to a primary manager (employee-to-employee relationship)
+- **Dual Reporting Support**: Optional secondary manager field for matrix/dual reporting structures
+- **Manager Selection**: Dropdown showing all employees with their designation for easy manager assignment
+- **Visual Display**: Employee cards show "Reports to:" with manager name(s)
+- **Database Schema**: Added primaryManagerId and secondaryManagerId fields to employees table
+
+### Bulk Customer Import ✅
+- **Sample CSV Template**: One-click download of properly formatted CSV template with all customer fields
+- **CSV Upload**: Click to upload customer CSV files
+- **Smart Parsing**: Papa Parse integration for reliable CSV parsing with error handling
+- **Bulk API Endpoint**: POST /api/customers/bulk-import accepts array of customers
+- **Validation & Reporting**: Validates each customer, reports success count and any errors
+- **UI Buttons**: Download Sample CSV, Import CSV, Export CSV all available on customers page
+
+### Ticket Notifications (Partial) 🔄
+- **Schema Updated**: Added customerEmail and customerMobile fields to tickets table
+- **Form Enhanced**: Ticket creation form now includes customer email and mobile inputs
+- **Integration Status**: Email integration (Resend) was dismissed by user - needs alternative approach
+  - Note: For email/WhatsApp notifications, will need to either:
+    - Use alternative email service with manual API key setup
+    - Request user to complete Resend/SendGrid integration
+    - Or implement with Twilio for both SMS and email
+- **Pending**: Notification service implementation once integration approach is decided
+
 ## System Architecture
 
 ### Frontend Architecture
