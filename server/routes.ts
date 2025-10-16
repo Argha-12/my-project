@@ -214,9 +214,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post("/api/leads", authMiddleware, async (req, res) => {
+  app.post("/api/leads", authMiddleware, async (req: AuthRequest, res) => {
     try {
+      const currentUser = req.user;
+      if (!currentUser) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
       const validated = insertLeadSchema.parse(req.body);
+      
+      // If assignedTo is provided, validate that only managers/management can assign
+      if (validated.assignedTo) {
+        const canAssign = currentUser.role === "Admin" || 
+                         currentUser.hierarchyLevel === "Manager" ||
+                         currentUser.hierarchyLevel === "Management" ||
+                         currentUser.hierarchyLevel === "Super Admin";
+        
+        if (!canAssign) {
+          return res.status(403).json({ error: "Only managers and management can assign leads" });
+        }
+      }
+      
       const lead = await storage.createLead(validated);
       res.status(201).json(lead);
     } catch (error) {
@@ -242,6 +260,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete lead" });
+    }
+  });
+
+  // Lead assignment/reassignment
+  app.patch("/api/leads/:id/assign", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const currentUser = req.user;
+      if (!currentUser) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Only managers, management, and admins can assign/reassign leads
+      const canAssign = currentUser.role === "Admin" || 
+                       currentUser.hierarchyLevel === "Manager" ||
+                       currentUser.hierarchyLevel === "Management" ||
+                       currentUser.hierarchyLevel === "Super Admin";
+      
+      if (!canAssign) {
+        return res.status(403).json({ error: "Only managers and management can assign leads" });
+      }
+
+      const { assignedTo } = req.body;
+      
+      // Validate that assignedTo is a valid user ID or null
+      if (assignedTo) {
+        const targetUser = await storage.getUser(assignedTo);
+        if (!targetUser) {
+          return res.status(400).json({ error: "Invalid user ID" });
+        }
+        
+        // Validate that the target user can receive lead assignments (Executive, Manager, or Management)
+        const canReceiveLeads = targetUser.hierarchyLevel === "Executive" ||
+                               targetUser.hierarchyLevel === "Manager" ||
+                               targetUser.hierarchyLevel === "Management";
+        
+        if (!canReceiveLeads) {
+          return res.status(400).json({ error: "Leads can only be assigned to executives, managers, or management" });
+        }
+      }
+
+      const lead = await storage.updateLead(req.params.id, { assignedTo: assignedTo || null });
+      
+      if (!lead) {
+        return res.status(404).json({ error: "Lead not found" });
+      }
+      
+      res.json(lead);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to assign lead" });
     }
   });
 
