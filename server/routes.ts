@@ -353,6 +353,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.patch("/api/expenses/:id/approve", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      if (req.user?.role !== "Admin") {
+        return res.status(403).json({ error: "Only admins can approve expenses" });
+      }
+
+      const expense = await storage.updateExpense(req.params.id, { 
+        approvalStatus: "Approved" 
+      });
+      
+      if (!expense) {
+        return res.status(404).json({ error: "Expense not found" });
+      }
+      
+      res.json(expense);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to approve expense" });
+    }
+  });
+
+  app.patch("/api/expenses/:id/reject", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      if (req.user?.role !== "Admin") {
+        return res.status(403).json({ error: "Only admins can reject expenses" });
+      }
+
+      const expense = await storage.updateExpense(req.params.id, { 
+        approvalStatus: "Rejected" 
+      });
+      
+      if (!expense) {
+        return res.status(404).json({ error: "Expense not found" });
+      }
+      
+      res.json(expense);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to reject expense" });
+    }
+  });
+
   // Employees routes
   app.get("/api/employees", authMiddleware, async (_req, res) => {
     try {

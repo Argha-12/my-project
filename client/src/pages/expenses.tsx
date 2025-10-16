@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useAuth } from "@/lib/auth";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
 import {
@@ -40,6 +41,7 @@ const categories = ["Travel", "Hardware", "Software", "AMC Renewal", "Training",
 export default function Expenses() {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const { data: expenses, isLoading } = useQuery<Expense[]>({
     queryKey: ["/api/expenses"],
@@ -74,6 +76,28 @@ export default function Expenses() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to create expense", variant: "destructive" });
+    },
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("PATCH", `/api/expenses/${id}/approve`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+      toast({ title: "Success", description: "Expense approved" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to approve expense", variant: "destructive" });
+    },
+  });
+
+  const rejectMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("PATCH", `/api/expenses/${id}/reject`, {}),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+      toast({ title: "Success", description: "Expense rejected" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to reject expense", variant: "destructive" });
     },
   });
 
@@ -299,6 +323,32 @@ export default function Expenses() {
                     <p className="text-2xl font-bold font-serif text-primary" data-testid={`text-expense-amount-${expense.id}`}>
                       ₹{parseFloat(expense.amount).toLocaleString("en-IN")}
                     </p>
+                    {user?.role === "Admin" && expense.approvalStatus === "Pending" && (
+                      <div className="flex gap-2 mt-3 justify-end">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="gap-1"
+                          onClick={() => approveMutation.mutate(expense.id)}
+                          disabled={approveMutation.isPending || rejectMutation.isPending}
+                          data-testid={`button-approve-${expense.id}`}
+                        >
+                          <Check className="h-3 w-3" />
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          className="gap-1"
+                          onClick={() => rejectMutation.mutate(expense.id)}
+                          disabled={approveMutation.isPending || rejectMutation.isPending}
+                          data-testid={`button-reject-${expense.id}`}
+                        >
+                          <X className="h-3 w-3" />
+                          Reject
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </CardContent>
