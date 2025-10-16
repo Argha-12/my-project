@@ -72,9 +72,9 @@ export function getAccessibleUserIds(currentUser: User, allUsers: User[]): strin
     // Can't access users without hierarchy level (unless admin/HR)
     if (!user.hierarchyLevel) return false;
     
-    // Can access users at same or lower hierarchy level
+    // Can access users at LOWER hierarchy level only (not same level)
     const userLevel = getHierarchyNumericLevel(user.hierarchyLevel);
-    return currentLevel >= userLevel;
+    return currentLevel > userLevel;
   });
   
   return accessibleUsers.map(u => u.id);

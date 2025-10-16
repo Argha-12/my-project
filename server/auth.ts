@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import type { Request, Response, NextFunction } from "express";
 import type { User } from "@shared/schema";
+import { storage } from "./storage";
 
 const JWT_SECRET = process.env.JWT_SECRET || "your-secret-key-change-in-production";
 const TOKEN_EXPIRY = "7d";
@@ -15,7 +16,8 @@ export function generateToken(user: User): string {
     { 
       id: user.id, 
       username: user.username, 
-      role: user.role 
+      role: user.role,
+      hierarchyLevel: user.hierarchyLevel
     },
     JWT_SECRET,
     { expiresIn: TOKEN_EXPIRY }
@@ -38,7 +40,7 @@ export function verifyToken(token: string): any {
   }
 }
 
-export function authMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
+export async function authMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -52,11 +54,20 @@ export function authMiddleware(req: AuthRequest, res: Response, next: NextFuncti
     return res.status(401).json({ error: "Invalid or expired token" });
   }
 
-  req.user = decoded as User;
-  next();
+  // Fetch fresh user data from database to ensure hierarchyLevel and other fields are current
+  try {
+    const user = await storage.getUser(decoded.id);
+    if (!user) {
+      return res.status(401).json({ error: "User not found" });
+    }
+    req.user = user;
+    next();
+  } catch (error) {
+    return res.status(500).json({ error: "Failed to authenticate user" });
+  }
 }
 
-export function optionalAuthMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
+export async function optionalAuthMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   
   if (authHeader && authHeader.startsWith("Bearer ")) {
@@ -64,14 +75,21 @@ export function optionalAuthMiddleware(req: AuthRequest, res: Response, next: Ne
     const decoded = verifyToken(token);
     
     if (decoded) {
-      req.user = decoded as User;
+      try {
+        const user = await storage.getUser(decoded.id);
+        if (user) {
+          req.user = user;
+        }
+      } catch (error) {
+        // Ignore error in optional auth
+      }
     }
   }
   
   next();
 }
 
-export function adminMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
+export async function adminMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -85,11 +103,20 @@ export function adminMiddleware(req: AuthRequest, res: Response, next: NextFunct
     return res.status(401).json({ error: "Invalid or expired token" });
   }
 
-  req.user = decoded as User;
+  try {
+    const user = await storage.getUser(decoded.id);
+    if (!user) {
+      return res.status(401).json({ error: "User not found" });
+    }
+    
+    req.user = user;
 
-  if (req.user.role !== "Admin") {
-    return res.status(403).json({ error: "Admin access required" });
+    if (req.user.role !== "Admin") {
+      return res.status(403).json({ error: "Admin access required" });
+    }
+
+    next();
+  } catch (error) {
+    return res.status(500).json({ error: "Failed to authenticate user" });
   }
-
-  next();
 }
