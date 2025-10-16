@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Download, UserPlus } from "lucide-react";
-import { exportToCSV } from "@/lib/csvExport";
+import { Plus, Download, UserPlus, Upload, FileDown } from "lucide-react";
+import { exportToCSV, downloadLeadsSample, parseCSV } from "@/lib/csvExport";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
@@ -60,6 +60,7 @@ export default function Leads() {
   const [open, setOpen] = useState(false);
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -117,6 +118,23 @@ export default function Leads() {
     },
   });
 
+  const bulkImportMutation = useMutation({
+    mutationFn: (data: any[]) => apiRequest("POST", "/api/leads/bulk-import", data),
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+      toast({ 
+        title: "Import Complete", 
+        description: `Successfully imported ${data.success} leads. Failed: ${data.failed}` 
+      });
+      if (data.errors && data.errors.length > 0) {
+        console.error("Import errors:", data.errors);
+      }
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to import leads", variant: "destructive" });
+    },
+  });
+
   const onSubmit = (data: any) => {
     const cleanedData = {
       ...data,
@@ -153,6 +171,20 @@ export default function Leads() {
     toast({ title: "Success", description: "Leads exported successfully" });
   };
 
+  const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    parseCSV(file, (results: any[]) => {
+      bulkImportMutation.mutate(results);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }, (error) => {
+      toast({ title: "Error", description: `Failed to parse CSV: ${error.message}`, variant: "destructive" });
+    });
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -161,6 +193,26 @@ export default function Leads() {
           <p className="text-muted-foreground mt-2">Manage your sales pipeline</p>
         </div>
         <div className="flex gap-2">
+          <Button variant="outline" onClick={downloadLeadsSample} data-testid="button-download-sample">
+            <FileDown className="w-4 h-4 mr-2" />
+            Download Sample CSV
+          </Button>
+          <Button 
+            variant="outline" 
+            onClick={() => fileInputRef.current?.click()} 
+            data-testid="button-import-csv"
+          >
+            <Upload className="w-4 h-4 mr-2" />
+            Import CSV
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv"
+            onChange={handleFileImport}
+            className="hidden"
+            data-testid="input-csv-file"
+          />
           <Button variant="outline" onClick={handleExport} data-testid="button-export">
             <Download className="w-4 h-4 mr-2" />
             Export CSV
