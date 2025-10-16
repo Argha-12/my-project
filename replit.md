@@ -55,6 +55,15 @@ Preferred communication style: Simple, everyday language.
   - PATCH /api/leads/:id/assign - Assigns/reassigns lead with hierarchy validation
 - **Access Control**: Ensures only authorized users can perform lead assignments
 
+### Bulk Leads Import ✅
+- **Sample CSV Template**: One-click download of properly formatted CSV template with all lead fields
+- **CSV Upload**: Click to upload lead CSV files
+- **Smart Parsing**: Papa Parse integration for reliable CSV parsing with error handling
+- **Bulk API Endpoint**: POST /api/leads/bulk-import accepts array of leads
+- **Validation & Reporting**: Validates each lead, reports success count and any errors
+- **UI Buttons**: Download Sample CSV, Import CSV, Export CSV all available on leads page
+- **CSV Format**: leadName, company, contactEmail, contactPhone, status, dealValue, expectedClosure, productService
+
 ### Ticket Notifications (Partial) 🔄
 - **Schema Updated**: Added customerEmail and customerMobile fields to tickets table
 - **Form Enhanced**: Ticket creation form now includes customer email and mobile inputs
