@@ -1,0 +1,239 @@
+🏗️ Project Title:
+
+SmartCRM – Cloud-Based CRM for IT System Integrators
+
+⚙️ Folder Structure
+smartcrm/
+│
+├── backend/
+│   ├── server.js
+│   ├── package.json
+│   ├── .env
+│   ├── config/
+│   │   └── db.js
+│   ├── models/
+│   │   ├── User.js
+│   │   ├── Lead.js
+│   │   ├── Deal.js
+│   │   ├── Ticket.js
+│   │   ├── Task.js
+│   │   ├── Expense.js
+│   │   ├── Employee.js
+│   │   └── Approval.js
+│   ├── routes/
+│   │   ├── userRoutes.js
+│   │   ├── leadRoutes.js
+│   │   ├── dealRoutes.js
+│   │   ├── ticketRoutes.js
+│   │   ├── taskRoutes.js
+│   │   ├── expenseRoutes.js
+│   │   └── approvalRoutes.js
+│   └── middleware/
+│       └── authMiddleware.js
+│
+├── frontend/
+│   ├── package.json
+│   ├── src/
+│   │   ├── App.jsx
+│   │   ├── index.jsx
+│   │   ├── components/
+│   │   │   ├── Navbar.jsx
+│   │   │   ├── Sidebar.jsx
+│   │   │   └── DashboardWidgets.jsx
+│   │   ├── pages/
+│   │   │   ├── Dashboard.jsx
+│   │   │   ├── Leads.jsx
+│   │   │   ├── Tickets.jsx
+│   │   │   ├── HR.jsx
+│   │   │   ├── Expenses.jsx
+│   │   │   ├── Approvals.jsx
+│   │   │   └── Reports.jsx
+│   │   ├── utils/
+│   │   │   └── api.js
+│   │   └── styles/
+│   │       └── main.css
+│
+├── README.md
+└── replit.nix
+
+💻 Backend Code (Node.js + Express + MongoDB)
+
+backend/server.js
+
+import express from "express";
+import dotenv from "dotenv";
+import cors from "cors";
+import connectDB from "./config/db.js";
+import userRoutes from "./routes/userRoutes.js";
+import leadRoutes from "./routes/leadRoutes.js";
+import ticketRoutes from "./routes/ticketRoutes.js";
+
+dotenv.config();
+connectDB();
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+app.use("/api/users", userRoutes);
+app.use("/api/leads", leadRoutes);
+app.use("/api/tickets", ticketRoutes);
+
+app.get("/", (req, res) => {
+  res.send("SmartCRM API is running...");
+});
+
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+
+
+backend/config/db.js
+
+import mongoose from "mongoose";
+
+const connectDB = async () => {
+  try {
+    const conn = await mongoose.connect(process.env.MONGO_URI);
+    console.log(`MongoDB Connected: ${conn.connection.host}`);
+  } catch (error) {
+    console.error(`Error: ${error.message}`);
+    process.exit(1);
+  }
+};
+
+export default connectDB;
+
+
+backend/models/User.js
+
+import mongoose from "mongoose";
+
+const userSchema = mongoose.Schema(
+  {
+    name: { type: String, required: true },
+    email: { type: String, required: true, unique: true },
+    password: { type: String, required: true },
+    role: { type: String, enum: ["Admin", "Sales", "Support", "HR"], default: "Sales" }
+  },
+  { timestamps: true }
+);
+
+const User = mongoose.model("User", userSchema);
+export default User;
+
+🌐 Frontend (React + TailwindCSS)
+
+frontend/src/App.jsx
+
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import Navbar from "./components/Navbar";
+import Sidebar from "./components/Sidebar";
+import Dashboard from "./pages/Dashboard";
+import Leads from "./pages/Leads";
+import Tickets from "./pages/Tickets";
+import Expenses from "./pages/Expenses";
+
+export default function App() {
+  return (
+    <Router>
+      <div className="flex h-screen bg-gray-100">
+        <Sidebar />
+        <div className="flex-1 flex flex-col">
+          <Navbar />
+          <main className="p-6 overflow-y-auto">
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/leads" element={<Leads />} />
+              <Route path="/tickets" element={<Tickets />} />
+              <Route path="/expenses" element={<Expenses />} />
+            </Routes>
+          </main>
+        </div>
+      </div>
+    </Router>
+  );
+}
+
+
+frontend/src/pages/Dashboard.jsx
+
+import DashboardWidgets from "../components/DashboardWidgets";
+
+export default function Dashboard() {
+  return (
+    <div>
+      <h1 className="text-2xl font-bold mb-4">Welcome to SmartCRM</h1>
+      <DashboardWidgets />
+    </div>
+  );
+}
+
+
+frontend/src/components/DashboardWidgets.jsx
+
+export default function DashboardWidgets() {
+  const widgets = [
+    { title: "Sales Pipeline", value: "₹25,40,000" },
+    { title: "Open Tickets", value: "14" },
+    { title: "Active Projects", value: "6" },
+    { title: "Pending Approvals", value: "3" },
+  ];
+
+  return (
+    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      {widgets.map((w, i) => (
+        <div key={i} className="bg-white p-4 rounded-2xl shadow-md hover:shadow-lg transition">
+          <h2 className="text-gray-600">{w.title}</h2>
+          <p className="text-xl font-semibold text-indigo-600">{w.value}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+🧠 Backend Environment Setup (.env)
+MONGO_URI=your_mongodb_connection_string
+JWT_SECRET=your_secret_key
+PORT=5000
+
+🚀 Getting Started (on Replit)
+
+Go to Replit.com
+
+Click “+ Create Repl”
+
+Choose Node.js template
+
+Upload the backend folder contents
+
+Install dependencies:
+
+npm install express mongoose cors dotenv
+
+
+Add your MongoDB connection string to .env
+
+Run the backend to check SmartCRM API is running...
+
+Then create another Repl for frontend (React):
+
+npx create-react-app frontend
+cd frontend
+npm install react-router-dom axios tailwindcss
+
+
+Paste the React code above
+
+Start both backend and frontend Repls
+
+🌈 Result
+
+You’ll get a working CRM dashboard with:
+
+Sales & Support overview
+
+Lead & Ticket pages
+
+Modular structure to expand into HR, Finance, Approvals, and Reports
+
+Modern pastel gradient UI (Zoho-like)
