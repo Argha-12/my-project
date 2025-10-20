@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Plus, Mail, Briefcase, Upload, Download, AlertCircle } from "lucide-react";
 import { parseCSV, exportToCSV } from "@/lib/csvExport";
+import { canUserExport } from "@/lib/exportPermissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
@@ -31,7 +32,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertEmployeeSchema, type Employee } from "@shared/schema";
+import { insertEmployeeSchema, type Employee, type User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -47,6 +48,12 @@ export default function Employees() {
   const { data: employees, isLoading } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
   });
+
+  const { data: currentUser } = useQuery<User>({
+    queryKey: ["/api/user"],
+  });
+
+  const hasExportPermission = canUserExport(currentUser);
 
   const form = useForm({
     resolver: zodResolver(insertEmployeeSchema),
@@ -217,10 +224,12 @@ export default function Employees() {
             className="hidden"
             data-testid="input-file"
           />
-          <Button variant="outline" onClick={handleExport} data-testid="button-export">
-            <Download className="h-4 w-4 mr-2" />
-            Export CSV
-          </Button>
+          {hasExportPermission && (
+            <Button variant="outline" onClick={handleExport} data-testid="button-export">
+              <Download className="h-4 w-4 mr-2" />
+              Export CSV
+            </Button>
+          )}
           <Button variant="outline" onClick={handleImport} data-testid="button-import">
             <Upload className="h-4 w-4 mr-2" />
             Import CSV

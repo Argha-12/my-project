@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Plus, Upload, Download, Package } from "lucide-react";
 import Papa from "papaparse";
+import { canUserExport } from "@/lib/exportPermissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -23,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertProductSchema, type Product } from "@shared/schema";
+import { insertProductSchema, type Product, type User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -37,6 +38,12 @@ export default function Products() {
   const { data: products, isLoading } = useQuery<Product[]>({
     queryKey: ["/api/products"],
   });
+
+  const { data: currentUser } = useQuery<User>({
+    queryKey: ["/api/user"],
+  });
+
+  const hasExportPermission = canUserExport(currentUser);
 
   const form = useForm({
     resolver: zodResolver(insertProductSchema),
@@ -218,14 +225,16 @@ export default function Products() {
             <Upload className="h-4 w-4 mr-2" />
             Import CSV
           </Button>
-          <Button
-            variant="outline"
-            onClick={handleExport}
-            data-testid="button-export-csv"
-          >
-            <Download className="h-4 w-4 mr-2" />
-            Export CSV
-          </Button>
+          {hasExportPermission && (
+            <Button
+              variant="outline"
+              onClick={handleExport}
+              data-testid="button-export-csv"
+            >
+              <Download className="h-4 w-4 mr-2" />
+              Export CSV
+            </Button>
+          )}
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button data-testid="button-add-product">

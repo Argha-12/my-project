@@ -31,11 +31,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertITAssetSchema, type ITAsset, type Employee } from "@shared/schema";
+import { insertITAssetSchema, type ITAsset, type Employee, type User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { exportToCSV } from "@/lib/csvExport";
+import { canUserExport } from "@/lib/exportPermissions";
 import { format } from "date-fns";
 
 const assetStatuses = ["Active", "Maintenance", "Retired", "Disposed"];
@@ -52,6 +53,12 @@ export default function ITAssets() {
   const { data: employees } = useQuery<Employee[]>({
     queryKey: ["/api/employees"],
   });
+
+  const { data: currentUser } = useQuery<User>({
+    queryKey: ["/api/user"],
+  });
+
+  const hasExportPermission = canUserExport(currentUser);
 
   const form = useForm({
     resolver: zodResolver(insertITAssetSchema),
@@ -250,14 +257,16 @@ export default function ITAssets() {
             <Upload className="h-4 w-4 mr-2" />
             Import CSV
           </Button>
-          <Button
-            variant="outline"
-            onClick={handleExport}
-            data-testid="button-export-csv"
-          >
-            <Download className="h-4 w-4 mr-2" />
-            Export CSV
-          </Button>
+          {hasExportPermission && (
+            <Button
+              variant="outline"
+              onClick={handleExport}
+              data-testid="button-export-csv"
+            >
+              <Download className="h-4 w-4 mr-2" />
+              Export CSV
+            </Button>
+          )}
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button data-testid="button-add-asset">

@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Plus, Download, UserPlus, Upload, FileDown } from "lucide-react";
 import { exportToCSV, downloadLeadsSample, parseCSV } from "@/lib/csvExport";
+import { canUserExport } from "@/lib/exportPermissions";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
@@ -63,6 +64,7 @@ export default function Leads() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const { user } = useAuth();
+  const hasExportPermission = canUserExport(user);
 
   const { data: leads, isLoading } = useQuery<Lead[]>({
     queryKey: ["/api/leads"],
@@ -215,10 +217,12 @@ export default function Leads() {
             className="hidden"
             data-testid="input-csv-file"
           />
-          <Button variant="outline" onClick={handleExport} data-testid="button-export">
-            <Download className="w-4 h-4 mr-2" />
-            Export CSV
-          </Button>
+          {hasExportPermission && (
+            <Button variant="outline" onClick={handleExport} data-testid="button-export">
+              <Download className="w-4 w-4 mr-2" />
+              Export CSV
+            </Button>
+          )}
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button className="gap-2" data-testid="button-add-lead">

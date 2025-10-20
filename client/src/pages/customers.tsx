@@ -17,6 +17,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Trash2, Building2, Mail, Phone, MapPin, Download, Copy, History, Calendar, AlertCircle, Upload, FileDown } from "lucide-react";
 import { exportToCSV } from "@/lib/csvExport";
+import { canUserExport } from "@/lib/exportPermissions";
 import { format } from "date-fns";
 import Papa from "papaparse";
 
@@ -159,6 +160,12 @@ export default function CustomersPage() {
   const { data: users } = useQuery<User[]>({
     queryKey: ["/api/users"],
   });
+
+  const { data: currentUser } = useQuery<User>({
+    queryKey: ["/api/user"],
+  });
+
+  const hasExportPermission = canUserExport(currentUser);
 
   const form = useForm({
     resolver: zodResolver(insertCustomerSchema),
@@ -413,10 +420,12 @@ export default function CustomersPage() {
               />
             </label>
           </Button>
-          <Button variant="outline" onClick={handleExport} data-testid="button-export">
-            <Download className="w-4 h-4 mr-2" />
-            Export CSV
-          </Button>
+          {hasExportPermission && (
+            <Button variant="outline" onClick={handleExport} data-testid="button-export">
+              <Download className="w-4 h-4 mr-2" />
+              Export CSV
+            </Button>
+          )}
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
               <Button data-testid="button-add-customer">

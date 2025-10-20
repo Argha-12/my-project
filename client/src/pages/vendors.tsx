@@ -23,11 +23,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertVendorSchema, type Vendor } from "@shared/schema";
+import { insertVendorSchema, type Vendor, type User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
 import { exportToCSV } from "@/lib/csvExport";
+import { canUserExport } from "@/lib/exportPermissions";
 
 export default function Vendors() {
   const [open, setOpen] = useState(false);
@@ -37,6 +38,12 @@ export default function Vendors() {
   const { data: vendors, isLoading } = useQuery<Vendor[]>({
     queryKey: ["/api/vendors"],
   });
+
+  const { data: currentUser } = useQuery<User>({
+    queryKey: ["/api/user"],
+  });
+
+  const hasExportPermission = canUserExport(currentUser);
 
   const form = useForm({
     resolver: zodResolver(insertVendorSchema),
@@ -223,14 +230,16 @@ export default function Vendors() {
             <Upload className="h-4 w-4 mr-2" />
             Import CSV
           </Button>
-          <Button
-            variant="outline"
-            onClick={handleExport}
-            data-testid="button-export-csv"
-          >
-            <Download className="h-4 w-4 mr-2" />
-            Export CSV
-          </Button>
+          {hasExportPermission && (
+            <Button
+              variant="outline"
+              onClick={handleExport}
+              data-testid="button-export-csv"
+            >
+              <Download className="h-4 w-4 mr-2" />
+              Export CSV
+            </Button>
+          )}
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
               <Button data-testid="button-add-vendor">
