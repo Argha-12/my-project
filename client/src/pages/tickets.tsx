@@ -63,8 +63,8 @@ const productServices = [
 export default function Tickets() {
   const [open, setOpen] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<string>("");
-  const [priorityFilter, setPriorityFilter] = useState<string>("");
+  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [priorityFilter, setPriorityFilter] = useState<string>("all");
   const [dateFrom, setDateFrom] = useState<string>("");
   const [dateTo, setDateTo] = useState<string>("");
   const { toast } = useToast();
@@ -126,11 +126,11 @@ export default function Tickets() {
     // Apply filters
     let filteredTickets = [...tickets];
     
-    if (statusFilter) {
+    if (statusFilter && statusFilter !== "all") {
       filteredTickets = filteredTickets.filter(t => t.status === statusFilter);
     }
     
-    if (priorityFilter) {
+    if (priorityFilter && priorityFilter !== "all") {
       filteredTickets = filteredTickets.filter(t => t.priority === priorityFilter);
     }
     
@@ -164,7 +164,7 @@ export default function Tickets() {
       };
     });
     
-    const filterSuffix = statusFilter || priorityFilter || dateFrom || dateTo ? '_filtered' : '';
+    const filterSuffix = (statusFilter && statusFilter !== "all") || (priorityFilter && priorityFilter !== "all") || dateFrom || dateTo ? '_filtered' : '';
     exportToCSV(exportData, `tickets${filterSuffix}_${new Date().toISOString().split('T')[0]}`);
     toast({ 
       title: "Success", 
@@ -173,8 +173,8 @@ export default function Tickets() {
   };
 
   const clearFilters = () => {
-    setStatusFilter("");
-    setPriorityFilter("");
+    setStatusFilter("all");
+    setPriorityFilter("all");
     setDateFrom("");
     setDateTo("");
   };
@@ -440,7 +440,7 @@ export default function Tickets() {
                       <SelectValue placeholder="All Statuses" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">All Statuses</SelectItem>
+                      <SelectItem value="all">All Statuses</SelectItem>
                       {statuses.map((status) => (
                         <SelectItem key={status} value={status}>
                           {status}
@@ -456,7 +456,7 @@ export default function Tickets() {
                       <SelectValue placeholder="All Priorities" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="">All Priorities</SelectItem>
+                      <SelectItem value="all">All Priorities</SelectItem>
                       {priorities.map((priority) => (
                         <SelectItem key={priority} value={priority}>
                           {priority}

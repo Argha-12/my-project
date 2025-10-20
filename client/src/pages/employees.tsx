@@ -380,14 +380,17 @@ export default function Employees() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Primary Reporting Manager</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                        <Select 
+                          onValueChange={(value) => field.onChange(value === "none" ? "" : value)}
+                          value={field.value || "none"}
+                        >
                           <FormControl>
                             <SelectTrigger data-testid="select-primary-manager">
                               <SelectValue placeholder="Select manager" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="">None</SelectItem>
+                            <SelectItem value="none">None</SelectItem>
                             {employees?.map((emp) => (
                               <SelectItem key={emp.id} value={emp.id}>
                                 {emp.name} - {emp.designation}
@@ -405,14 +408,17 @@ export default function Employees() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Secondary Manager (Optional)</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                        <Select 
+                          onValueChange={(value) => field.onChange(value === "none" ? "" : value)}
+                          value={field.value || "none"}
+                        >
                           <FormControl>
                             <SelectTrigger data-testid="select-secondary-manager">
                               <SelectValue placeholder="For dual reporting" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="">None</SelectItem>
+                            <SelectItem value="none">None</SelectItem>
                             {employees?.map((emp) => (
                               <SelectItem key={emp.id} value={emp.id}>
                                 {emp.name} - {emp.designation}
@@ -432,14 +438,17 @@ export default function Employees() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Reporting Head (For Approvals)</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || ""}>
+                      <Select 
+                        onValueChange={(value) => field.onChange(value === "none" ? "" : value)}
+                        value={field.value || "none"}
+                      >
                         <FormControl>
                           <SelectTrigger data-testid="select-reporting-head">
                             <SelectValue placeholder="Select reporting head for approvals" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="">None</SelectItem>
+                          <SelectItem value="none">None</SelectItem>
                           {employees?.map((emp) => (
                             <SelectItem key={emp.id} value={emp.id}>
                               {emp.name} - {emp.designation}
