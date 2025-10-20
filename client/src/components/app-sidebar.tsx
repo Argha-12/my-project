@@ -1,4 +1,4 @@
-import { Home, Users, Ticket, CheckSquare, Receipt, Briefcase, Calendar, Clock, BarChart3, UserCircle, Settings, LogOut } from "lucide-react";
+import { Home, Users, Ticket, CheckSquare, Receipt, Briefcase, Calendar, Clock, BarChart3, UserCircle, Settings, LogOut, Package, Building2, Laptop } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import {
@@ -73,6 +73,24 @@ const menuItems = [
     url: "/customers",
     icon: UserCircle,
     testId: "link-customers",
+  },
+  {
+    title: "Products",
+    url: "/products",
+    icon: Package,
+    testId: "link-products",
+  },
+  {
+    title: "Vendors",
+    url: "/vendors",
+    icon: Building2,
+    testId: "link-vendors",
+  },
+  {
+    title: "IT Assets",
+    url: "/it-assets",
+    icon: Laptop,
+    testId: "link-it-assets",
   },
 ];
 

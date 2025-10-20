@@ -9,7 +9,10 @@ import {
   insertExpenseSchema, 
   insertEmployeeSchema,
   insertAttendanceSchema,
-  insertCustomerSchema
+  insertCustomerSchema,
+  insertProductSchema,
+  insertVendorSchema,
+  insertITAssetSchema
 } from "@shared/schema";
 import { 
   generateToken, 
@@ -975,6 +978,252 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete customer" });
+    }
+  });
+
+  // Product routes
+  app.get("/api/products", authMiddleware, async (_req, res) => {
+    try {
+      const products = await storage.getAllProducts();
+      res.json(products);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch products" });
+    }
+  });
+
+  app.get("/api/products/:id", authMiddleware, async (req, res) => {
+    try {
+      const product = await storage.getProduct(req.params.id);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      res.json(product);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch product" });
+    }
+  });
+
+  app.post("/api/products", authMiddleware, async (req, res) => {
+    try {
+      const validated = insertProductSchema.parse(req.body);
+      const product = await storage.createProduct(validated);
+      res.status(201).json(product);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid product data" });
+    }
+  });
+
+  app.post("/api/products/bulk-import", authMiddleware, async (req, res) => {
+    try {
+      if (!Array.isArray(req.body)) {
+        return res.status(400).json({ error: "Invalid data format" });
+      }
+
+      let success = 0;
+      let failed = 0;
+      const errors: string[] = [];
+
+      for (const productData of req.body) {
+        try {
+          const validated = insertProductSchema.parse(productData);
+          await storage.createProduct(validated);
+          success++;
+        } catch (error) {
+          failed++;
+          errors.push(
+            `Row ${success + failed}: ${error instanceof Error ? error.message : "Invalid data"}`
+          );
+        }
+      }
+
+      res.json({ success, failed, errors });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to import products" });
+    }
+  });
+
+  app.patch("/api/products/:id", authMiddleware, async (req, res) => {
+    try {
+      const product = await storage.updateProduct(req.params.id, req.body);
+      if (!product) {
+        return res.status(404).json({ error: "Product not found" });
+      }
+      res.json(product);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update product" });
+    }
+  });
+
+  app.delete("/api/products/:id", authMiddleware, async (req, res) => {
+    try {
+      await storage.deleteProduct(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete product" });
+    }
+  });
+
+  // Vendor routes
+  app.get("/api/vendors", authMiddleware, async (_req, res) => {
+    try {
+      const vendors = await storage.getAllVendors();
+      res.json(vendors);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vendors" });
+    }
+  });
+
+  app.get("/api/vendors/:id", authMiddleware, async (req, res) => {
+    try {
+      const vendor = await storage.getVendor(req.params.id);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor not found" });
+      }
+      res.json(vendor);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch vendor" });
+    }
+  });
+
+  app.post("/api/vendors", authMiddleware, async (req, res) => {
+    try {
+      const validated = insertVendorSchema.parse(req.body);
+      const vendor = await storage.createVendor(validated);
+      res.status(201).json(vendor);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid vendor data" });
+    }
+  });
+
+  app.post("/api/vendors/bulk-import", authMiddleware, async (req, res) => {
+    try {
+      if (!Array.isArray(req.body)) {
+        return res.status(400).json({ error: "Invalid data format" });
+      }
+
+      let success = 0;
+      let failed = 0;
+      const errors: string[] = [];
+
+      for (const vendorData of req.body) {
+        try {
+          const validated = insertVendorSchema.parse(vendorData);
+          await storage.createVendor(validated);
+          success++;
+        } catch (error) {
+          failed++;
+          errors.push(
+            `Row ${success + failed}: ${error instanceof Error ? error.message : "Invalid data"}`
+          );
+        }
+      }
+
+      res.json({ success, failed, errors });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to import vendors" });
+    }
+  });
+
+  app.patch("/api/vendors/:id", authMiddleware, async (req, res) => {
+    try {
+      const vendor = await storage.updateVendor(req.params.id, req.body);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor not found" });
+      }
+      res.json(vendor);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update vendor" });
+    }
+  });
+
+  app.delete("/api/vendors/:id", authMiddleware, async (req, res) => {
+    try {
+      await storage.deleteVendor(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete vendor" });
+    }
+  });
+
+  // IT Asset routes
+  app.get("/api/it-assets", authMiddleware, async (_req, res) => {
+    try {
+      const assets = await storage.getAllITAssets();
+      res.json(assets);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch IT assets" });
+    }
+  });
+
+  app.get("/api/it-assets/:id", authMiddleware, async (req, res) => {
+    try {
+      const asset = await storage.getITAsset(req.params.id);
+      if (!asset) {
+        return res.status(404).json({ error: "IT asset not found" });
+      }
+      res.json(asset);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch IT asset" });
+    }
+  });
+
+  app.post("/api/it-assets", authMiddleware, async (req, res) => {
+    try {
+      const validated = insertITAssetSchema.parse(req.body);
+      const asset = await storage.createITAsset(validated);
+      res.status(201).json(asset);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid IT asset data" });
+    }
+  });
+
+  app.post("/api/it-assets/bulk-import", authMiddleware, async (req, res) => {
+    try {
+      if (!Array.isArray(req.body)) {
+        return res.status(400).json({ error: "Invalid data format" });
+      }
+
+      let success = 0;
+      let failed = 0;
+      const errors: string[] = [];
+
+      for (const assetData of req.body) {
+        try {
+          const validated = insertITAssetSchema.parse(assetData);
+          await storage.createITAsset(validated);
+          success++;
+        } catch (error) {
+          failed++;
+          errors.push(
+            `Row ${success + failed}: ${error instanceof Error ? error.message : "Invalid data"}`
+          );
+        }
+      }
+
+      res.json({ success, failed, errors });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to import IT assets" });
+    }
+  });
+
+  app.patch("/api/it-assets/:id", authMiddleware, async (req, res) => {
+    try {
+      const asset = await storage.updateITAsset(req.params.id, req.body);
+      if (!asset) {
+        return res.status(404).json({ error: "IT asset not found" });
+      }
+      res.json(asset);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update IT asset" });
+    }
+  });
+
+  app.delete("/api/it-assets/:id", authMiddleware, async (req, res) => {
+    try {
+      await storage.deleteITAsset(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete IT asset" });
     }
   });
 

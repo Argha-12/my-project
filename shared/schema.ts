@@ -52,6 +52,7 @@ export const users = pgTable("users", {
   reportsTo: varchar("reports_to"),
   department: text("department"),
   phoneNumber: text("phone_number"),
+  canExport: boolean("can_export").default(false), // Export privilege - Super Admin or granted by admin
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -109,6 +110,7 @@ export const expenses = pgTable("expenses", {
   amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
   description: text("description").notNull(),
   requestedBy: varchar("requested_by").references(() => users.id).notNull(),
+  reportingHeadId: varchar("reporting_head_id").references(() => employees.id), // First level approval (reporting head)
   approvalStatus: expenseStatusEnum("approval_status").notNull().default("Pending"),
   expenseDate: timestamp("expense_date").notNull(),
   receipt: text("receipt"),
@@ -145,6 +147,7 @@ export const employees = pgTable("employees", {
   emergencyContactPhone: text("emergency_contact_phone"),
   primaryManagerId: varchar("primary_manager_id").references(() => employees.id), // Primary reporting manager
   secondaryManagerId: varchar("secondary_manager_id").references(() => employees.id), // Secondary manager for dual reporting
+  reportingHeadId: varchar("reporting_head_id").references(() => employees.id), // Reporting head for approval workflows
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -157,7 +160,8 @@ export const leaveRequests = pgTable("leave_requests", {
   endDate: timestamp("end_date").notNull(),
   reason: text("reason").notNull(),
   status: leaveStatusEnum("status").notNull().default("Pending"),
-  approverId: varchar("approver_id").references(() => users.id),
+  reportingHeadId: varchar("reporting_head_id").references(() => employees.id), // First level approval
+  approverId: varchar("approver_id").references(() => users.id), // Management/Final approval
   approvedAt: timestamp("approved_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

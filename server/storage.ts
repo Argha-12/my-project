@@ -1,6 +1,6 @@
 // Referenced from blueprint:javascript_database integration
 import { 
-  users, leads, tickets, tasks, expenses, employees, leaveRequests, attendance, customers,
+  users, leads, tickets, tasks, expenses, employees, leaveRequests, attendance, customers, products, vendors, itAssets,
   type User, type InsertUser,
   type Lead, type InsertLead,
   type Ticket, type InsertTicket,
@@ -9,7 +9,10 @@ import {
   type Employee, type InsertEmployee,
   type LeaveRequest, type InsertLeaveRequest,
   type Attendance, type InsertAttendance,
-  type Customer, type InsertCustomer
+  type Customer, type InsertCustomer,
+  type Product, type InsertProduct,
+  type Vendor, type InsertVendor,
+  type ITAsset, type InsertITAsset
 } from "@shared/schema";
 import { db } from "./db";
 import { eq } from "drizzle-orm";
@@ -79,6 +82,27 @@ export interface IStorage {
   createCustomer(customer: InsertCustomer): Promise<Customer>;
   updateCustomer(id: string, customer: Partial<InsertCustomer>): Promise<Customer | undefined>;
   deleteCustomer(id: string): Promise<void>;
+  
+  // Products
+  getProduct(id: string): Promise<Product | undefined>;
+  getAllProducts(): Promise<Product[]>;
+  createProduct(product: InsertProduct): Promise<Product>;
+  updateProduct(id: string, product: Partial<InsertProduct>): Promise<Product | undefined>;
+  deleteProduct(id: string): Promise<void>;
+  
+  // Vendors
+  getVendor(id: string): Promise<Vendor | undefined>;
+  getAllVendors(): Promise<Vendor[]>;
+  createVendor(vendor: InsertVendor): Promise<Vendor>;
+  updateVendor(id: string, vendor: Partial<InsertVendor>): Promise<Vendor | undefined>;
+  deleteVendor(id: string): Promise<void>;
+  
+  // IT Assets
+  getITAsset(id: string): Promise<ITAsset | undefined>;
+  getAllITAssets(): Promise<ITAsset[]>;
+  createITAsset(asset: InsertITAsset): Promise<ITAsset>;
+  updateITAsset(id: string, asset: Partial<InsertITAsset>): Promise<ITAsset | undefined>;
+  deleteITAsset(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -369,6 +393,99 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCustomer(id: string): Promise<void> {
     await db.delete(customers).where(eq(customers.id, id));
+  }
+
+  // Products
+  async getProduct(id: string): Promise<Product | undefined> {
+    const [product] = await db.select().from(products).where(eq(products.id, id));
+    return product || undefined;
+  }
+
+  async getAllProducts(): Promise<Product[]> {
+    return await db.select().from(products);
+  }
+
+  async createProduct(insertProduct: InsertProduct): Promise<Product> {
+    const [product] = await db
+      .insert(products)
+      .values(insertProduct)
+      .returning();
+    return product;
+  }
+
+  async updateProduct(id: string, updateData: Partial<InsertProduct>): Promise<Product | undefined> {
+    const [product] = await db
+      .update(products)
+      .set(updateData)
+      .where(eq(products.id, id))
+      .returning();
+    return product || undefined;
+  }
+
+  async deleteProduct(id: string): Promise<void> {
+    await db.delete(products).where(eq(products.id, id));
+  }
+
+  // Vendors
+  async getVendor(id: string): Promise<Vendor | undefined> {
+    const [vendor] = await db.select().from(vendors).where(eq(vendors.id, id));
+    return vendor || undefined;
+  }
+
+  async getAllVendors(): Promise<Vendor[]> {
+    return await db.select().from(vendors);
+  }
+
+  async createVendor(insertVendor: InsertVendor): Promise<Vendor> {
+    const [vendor] = await db
+      .insert(vendors)
+      .values(insertVendor)
+      .returning();
+    return vendor;
+  }
+
+  async updateVendor(id: string, updateData: Partial<InsertVendor>): Promise<Vendor | undefined> {
+    const [vendor] = await db
+      .update(vendors)
+      .set(updateData)
+      .where(eq(vendors.id, id))
+      .returning();
+    return vendor || undefined;
+  }
+
+  async deleteVendor(id: string): Promise<void> {
+    await db.delete(vendors).where(eq(vendors.id, id));
+  }
+
+  // IT Assets
+  async getITAsset(id: string): Promise<ITAsset | undefined> {
+    const [asset] = await db.select().from(itAssets).where(eq(itAssets.id, id));
+    return asset || undefined;
+  }
+
+  async getAllITAssets(): Promise<ITAsset[]> {
+    return await db.select().from(itAssets);
+  }
+
+  async createITAsset(insertAsset: InsertITAsset): Promise<ITAsset> {
+    const [asset] = await db
+      .insert(itAssets)
+      .values(insertAsset)
+      .returning();
+    return asset;
+  }
+
+  async updateITAsset(id: string, updateData: Partial<InsertITAsset>): Promise<ITAsset | undefined> {
+    const [asset] = await db
+      .update(itAssets)
+      .set(updateData)
+      .where(eq(itAssets.id, id))
+      .returning();
+    return asset || undefined;
+  }
+
+  async deleteITAsset(id: string): Promise<void> {
+    await db.delete(itAssets).where(eq(itAssets.id, id));
   }
 }
 

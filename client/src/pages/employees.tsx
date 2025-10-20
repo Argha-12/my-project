@@ -70,6 +70,7 @@ export default function Employees() {
       emergencyContactPhone: "",
       primaryManagerId: "",
       secondaryManagerId: "",
+      reportingHeadId: "",
     },
   });
 
@@ -415,6 +416,32 @@ export default function Employees() {
                     )}
                   />
                 </div>
+
+                <FormField
+                  control={form.control}
+                  name="reportingHeadId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Reporting Head (For Approvals)</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || ""}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-reporting-head">
+                            <SelectValue placeholder="Select reporting head for approvals" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="">None</SelectItem>
+                          {employees?.map((emp) => (
+                            <SelectItem key={emp.id} value={emp.id}>
+                              {emp.name} - {emp.designation}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <div className="flex justify-end gap-3">
                   <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel">
