@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { Plus, Download, Filter, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
 import { PriorityBadge } from "@/components/priority-badge";
+import { exportToCSV } from "@/lib/csvExport";
+import { canUserExport } from "@/lib/exportPermissions";
 import {
   Dialog,
   DialogContent,
@@ -60,6 +62,11 @@ const productServices = [
 
 export default function Tickets() {
   const [open, setOpen] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<string>("");
+  const [priorityFilter, setPriorityFilter] = useState<string>("");
+  const [dateFrom, setDateFrom] = useState<string>("");
+  const [dateTo, setDateTo] = useState<string>("");
   const { toast } = useToast();
 
   const { data: tickets, isLoading } = useQuery<Ticket[]>({
@@ -69,6 +76,12 @@ export default function Tickets() {
   const { data: users } = useQuery<User[]>({
     queryKey: ["/api/users"],
   });
+
+  const { data: currentUser } = useQuery<User>({
+    queryKey: ["/api/user"],
+  });
+
+  const hasExportPermission = canUserExport(currentUser);
 
   const form = useForm({
     resolver: zodResolver(insertTicketSchema),
@@ -107,6 +120,65 @@ export default function Tickets() {
     createMutation.mutate(cleanedData);
   };
 
+  const handleExport = () => {
+    if (!tickets) return;
+    
+    // Apply filters
+    let filteredTickets = [...tickets];
+    
+    if (statusFilter) {
+      filteredTickets = filteredTickets.filter(t => t.status === statusFilter);
+    }
+    
+    if (priorityFilter) {
+      filteredTickets = filteredTickets.filter(t => t.priority === priorityFilter);
+    }
+    
+    if (dateFrom) {
+      const fromDate = new Date(dateFrom);
+      filteredTickets = filteredTickets.filter(t => new Date(t.createdAt) >= fromDate);
+    }
+    
+    if (dateTo) {
+      const toDate = new Date(dateTo);
+      toDate.setHours(23, 59, 59, 999);
+      filteredTickets = filteredTickets.filter(t => new Date(t.createdAt) <= toDate);
+    }
+    
+    // Prepare export data
+    const exportData = filteredTickets.map(ticket => {
+      const assignedUser = users?.find(u => u.id === ticket.assignedEngineer);
+      return {
+        'Ticket ID': ticket.id,
+        'Title': ticket.title,
+        'Customer Name': ticket.customerName,
+        'Customer Email': ticket.customerEmail || '',
+        'Customer Mobile': ticket.customerMobile || '',
+        'Category': ticket.issueCategory,
+        'Description': ticket.description,
+        'Priority': ticket.priority,
+        'Status': ticket.status,
+        'Product/Service': ticket.productService || '',
+        'Assigned Engineer': assignedUser?.name || 'Unassigned',
+        'Created At': new Date(ticket.createdAt).toLocaleDateString(),
+      };
+    });
+    
+    const filterSuffix = statusFilter || priorityFilter || dateFrom || dateTo ? '_filtered' : '';
+    exportToCSV(exportData, `tickets${filterSuffix}_${new Date().toISOString().split('T')[0]}`);
+    toast({ 
+      title: "Success", 
+      description: `Exported ${exportData.length} tickets successfully` 
+    });
+  };
+
+  const clearFilters = () => {
+    setStatusFilter("");
+    setPriorityFilter("");
+    setDateFrom("");
+    setDateTo("");
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -114,13 +186,30 @@ export default function Tickets() {
           <h1 className="text-3xl font-bold font-serif" data-testid="text-tickets-title">Support Tickets</h1>
           <p className="text-muted-foreground mt-2">Manage customer support requests</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button className="gap-2" data-testid="button-add-ticket">
-              <Plus className="h-4 w-4" />
-              Create Ticket
-            </Button>
-          </DialogTrigger>
+        <div className="flex gap-2">
+          {hasExportPermission && (
+            <>
+              <Button 
+                variant="outline" 
+                onClick={() => setShowFilters(!showFilters)} 
+                data-testid="button-toggle-filters"
+              >
+                <Filter className="h-4 w-4 mr-2" />
+                {showFilters ? 'Hide Filters' : 'Show Filters'}
+              </Button>
+              <Button variant="outline" onClick={handleExport} data-testid="button-export">
+                <Download className="h-4 w-4 mr-2" />
+                Export
+              </Button>
+            </>
+          )}
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button className="gap-2" data-testid="button-add-ticket">
+                <Plus className="h-4 w-4" />
+                Create Ticket
+              </Button>
+            </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Create Support Ticket</DialogTitle>
@@ -336,7 +425,78 @@ export default function Tickets() {
             </Form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
+
+      {showFilters && hasExportPermission && (
+        <Card>
+          <CardContent className="p-4">
+            <div className="flex items-center gap-4">
+              <div className="flex-1 grid grid-cols-4 gap-4">
+                <div>
+                  <label className="text-sm font-medium mb-2 block">Status</label>
+                  <Select value={statusFilter} onValueChange={setStatusFilter}>
+                    <SelectTrigger data-testid="select-status-filter">
+                      <SelectValue placeholder="All Statuses" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">All Statuses</SelectItem>
+                      {statuses.map((status) => (
+                        <SelectItem key={status} value={status}>
+                          {status}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium mb-2 block">Priority</label>
+                  <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                    <SelectTrigger data-testid="select-priority-filter">
+                      <SelectValue placeholder="All Priorities" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="">All Priorities</SelectItem>
+                      {priorities.map((priority) => (
+                        <SelectItem key={priority} value={priority}>
+                          {priority}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium mb-2 block">From Date</label>
+                  <Input
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => setDateFrom(e.target.value)}
+                    data-testid="input-date-from"
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium mb-2 block">To Date</label>
+                  <Input
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => setDateTo(e.target.value)}
+                    data-testid="input-date-to"
+                  />
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                onClick={clearFilters}
+                className="mt-6"
+                data-testid="button-clear-filters"
+              >
+                <X className="h-4 w-4 mr-2" />
+                Clear
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {isLoading ? (
         <div className="space-y-3">
