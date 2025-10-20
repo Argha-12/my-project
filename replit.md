@@ -64,6 +64,25 @@ Preferred communication style: Simple, everyday language.
 - **UI Buttons**: Download Sample CSV, Import CSV, Export CSV all available on leads page
 - **CSV Format**: leadName, company, contactEmail, contactPhone, status, dealValue, expectedClosure, productService
 
+### Export Restrictions & Permissions ✅
+- **Database Schema**: Added canExport boolean field to users table (default: false)
+- **Permission Control**: Only Super Admin or users with canExport=true can export data
+- **Export Helper**: Created client/src/lib/exportPermissions.ts with canUserExport() function
+- **Applied Across All Modules**: Export restrictions implemented on all pages:
+  - Employees, Customers, Leads, Products, Vendors, IT Assets, Tickets
+- **User Management UI**: Admins can grant/revoke export privileges via checkbox in user form
+- **Advanced Ticket Export**: Includes filtering by status, priority, and date range
+- **Import Access**: Import functionality remains available to all users, only exports are restricted
+
+### Hierarchical Approval Workflow Enhancement ✅
+- **Reporting Head Field**: Added reportingHeadId to leave requests and expenses
+- **Leave Request Form**: Users can select reporting head for approval routing
+- **Expense Form**: Users can select reporting head who will approve the expense
+- **Approval Flow**: Requests route to reporting head first, then up the management chain
+- **Database Updates**: Added reportingHeadId field to leave_requests and expenses tables
+- **UI Integration**: Dropdown shows all employees with their designation for selection
+- **Optional Field**: Reporting head can be left as "None" if not applicable
+
 ### Ticket Notifications (Partial) 🔄
 - **Schema Updated**: Added customerEmail and customerMobile fields to tickets table
 - **Form Enhanced**: Ticket creation form now includes customer email and mobile inputs

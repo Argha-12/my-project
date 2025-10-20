@@ -395,14 +395,17 @@ export default function Expenses() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Reporting Head (For Approval)</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || ""}>
+                      <Select 
+                        onValueChange={(value) => field.onChange(value === "none" ? "" : value)}
+                        value={field.value || "none"}
+                      >
                         <FormControl>
                           <SelectTrigger data-testid="select-reporting-head">
                             <SelectValue placeholder="Select reporting head for approval" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="">None</SelectItem>
+                          <SelectItem value="none">None</SelectItem>
                           {employees?.map((emp) => (
                             <SelectItem key={emp.id} value={emp.id}>
                               {emp.name} - {emp.designation}

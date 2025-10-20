@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertUserSchema, type User } from "@shared/schema";
@@ -63,6 +64,7 @@ export default function UserManagement() {
       department: "",
       phoneNumber: "",
       reportsTo: "",
+      canExport: false,
     },
   });
 
@@ -131,6 +133,7 @@ export default function UserManagement() {
       department: user.department || "",
       phoneNumber: user.phoneNumber || "",
       reportsTo: user.reportsTo || "",
+      canExport: user.canExport || false,
     });
     setOpen(true);
   };
@@ -373,6 +376,30 @@ export default function UserManagement() {
                         </SelectContent>
                       </Select>
                       <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="canExport"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          data-testid="checkbox-can-export"
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel>
+                          Export Privileges
+                        </FormLabel>
+                        <p className="text-sm text-muted-foreground">
+                          Allow this user to export data from all modules (Super Admin always has export rights)
+                        </p>
+                      </div>
                     </FormItem>
                   )}
                 />
