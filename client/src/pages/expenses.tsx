@@ -31,7 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertExpenseSchema, type Expense, type User } from "@shared/schema";
+import { insertExpenseSchema, type Expense, type User, type Employee } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -49,6 +49,10 @@ export default function Expenses() {
 
   const { data: users } = useQuery<User[]>({
     queryKey: ["/api/users"],
+  });
+
+  const { data: employees } = useQuery<Employee[]>({
+    queryKey: ["/api/employees"],
   });
 
   const form = useForm({
@@ -70,6 +74,7 @@ export default function Expenses() {
       perKmRate: "",
       distanceKm: "",
       miscellaneous: "",
+      reportingHeadId: "",
     },
   });
 
@@ -383,6 +388,32 @@ export default function Expenses() {
                     </div>
                   </>
                 )}
+
+                <FormField
+                  control={form.control}
+                  name="reportingHeadId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Reporting Head (For Approval)</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || ""}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-reporting-head">
+                            <SelectValue placeholder="Select reporting head for approval" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="">None</SelectItem>
+                          {employees?.map((emp) => (
+                            <SelectItem key={emp.id} value={emp.id}>
+                              {emp.name} - {emp.designation}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
                 <div className="flex justify-end gap-3">
                   <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel">

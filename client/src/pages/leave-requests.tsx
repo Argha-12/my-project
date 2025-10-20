@@ -61,6 +61,7 @@ export default function LeaveRequests() {
       reason: "",
       status: "Pending" as const,
       approverId: null,
+      reportingHeadId: "",
     },
   });
 
@@ -228,6 +229,32 @@ export default function LeaveRequests() {
                       <FormControl>
                         <Textarea {...field} rows={3} data-testid="input-reason" />
                       </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="reportingHeadId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Reporting Head (For Approval)</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || ""}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-reporting-head">
+                            <SelectValue placeholder="Select reporting head for approval" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="">None</SelectItem>
+                          {employees?.map((emp) => (
+                            <SelectItem key={emp.id} value={emp.id}>
+                              {emp.name} - {emp.designation}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
