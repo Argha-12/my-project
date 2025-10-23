@@ -10,7 +10,7 @@ async function seed() {
       username: "admin",
       password: await hashPassword("admin123"),
       name: "Admin User",
-      email: "admin@ecomartcrm.com",
+      email: "admin@ecosmartcrm.com",
       role: "Admin",
     });
 
@@ -18,7 +18,7 @@ async function seed() {
       username: "sales",
       password: await hashPassword("sales123"),
       name: "Sarah Johnson",
-      email: "sarah@ecomartcrm.com",
+      email: "sarah@ecosmartcrm.com",
       role: "Sales",
     });
 
@@ -26,7 +26,7 @@ async function seed() {
       username: "support",
       password: await hashPassword("support123"),
       name: "Mike Chen",
-      email: "mike@ecomartcrm.com",
+      email: "mike@ecosmartcrm.com",
       role: "Support",
     });
 
@@ -214,7 +214,7 @@ async function seed() {
     // Create demo employees
     await storage.createEmployee({
       name: "Priya Sharma",
-      email: "priya.sharma@ecomartcrm.com",
+      email: "priya.sharma@ecosmartcrm.com",
       role: "Senior Sales Executive",
       designation: "Team Lead",
       joiningDate: new Date("2023-03-15"),
@@ -224,7 +224,7 @@ async function seed() {
 
     await storage.createEmployee({
       name: "Rahul Verma",
-      email: "rahul.verma@ecomartcrm.com",
+      email: "rahul.verma@ecosmartcrm.com",
       role: "Support Engineer",
       designation: "Senior Engineer",
       joiningDate: new Date("2022-08-20"),
@@ -234,7 +234,7 @@ async function seed() {
 
     await storage.createEmployee({
       name: "Anjali Patel",
-      email: "anjali.patel@ecomartcrm.com",
+      email: "anjali.patel@ecosmartcrm.com",
       role: "HR Manager",
       designation: "Manager",
       joiningDate: new Date("2021-05-10"),
@@ -244,7 +244,7 @@ async function seed() {
 
     await storage.createEmployee({
       name: "Vikram Singh",
-      email: "vikram.singh@ecomartcrm.com",
+      email: "vikram.singh@ecosmartcrm.com",
       role: "Cloud Architect",
       designation: "Principal Engineer",
       joiningDate: new Date("2020-11-01"),
@@ -254,7 +254,7 @@ async function seed() {
 
     await storage.createEmployee({
       name: "Sneha Reddy",
-      email: "sneha.reddy@ecomartcrm.com",
+      email: "sneha.reddy@ecosmartcrm.com",
       role: "Marketing Specialist",
       designation: "Associate",
       joiningDate: new Date("2024-01-15"),

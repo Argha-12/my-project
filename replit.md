@@ -1,8 +1,8 @@
-# EcomartCRM - IT System Integrator CRM Platform
+# EcoSmartCRM - IT System Integrator CRM Platform
 
 ## Overview
 
-EcomartCRM is a SaaS CRM platform designed for IT System Integrators, streamlining Sales, Support, HR, and Operations management. It offers a modern, enterprise-grade web interface for managing leads, support tickets, tasks, expenses, employee records, and master data (customers, products, vendors, IT assets). The platform aims to combine enterprise capabilities with a clean, intuitive design, featuring real-time data synchronization, role-based access control, advanced analytics, and a responsive interface. Key features include bulk customer import, hierarchical access control, comprehensive user and support ticket management, product/service categorization, and advanced analytics with export and alert systems.
+EcoSmartCRM is a SaaS CRM platform designed for IT System Integrators, streamlining Sales, Support, HR, and Operations management. It offers a modern, enterprise-grade web interface for managing leads, support tickets, tasks, expenses, employee records, and master data (customers, products, vendors, IT assets). The platform aims to combine enterprise capabilities with a clean, intuitive design, featuring real-time data synchronization, role-based access control, advanced analytics, and a responsive interface. Key features include bulk customer import, hierarchical access control, comprehensive user and support ticket management, product/service categorization, and advanced analytics with export and alert systems.
 
 ## User Preferences
 

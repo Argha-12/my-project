@@ -45,7 +45,7 @@ export default function Register() {
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
           <CardTitle className="text-3xl font-bold text-center bg-gradient-to-r from-primary to-primary/70 bg-clip-text text-transparent">
-            EcomartCRM
+            EcoSmartCRM
           </CardTitle>
           <CardDescription className="text-center">
             Create your account to get started
