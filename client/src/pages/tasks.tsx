@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, CheckCircle2 } from "lucide-react";
+import { Plus, CheckCircle2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
@@ -35,6 +35,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertTaskSchema, type Task, type User } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/auth";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const priorities = ["Low", "Medium", "High"];
@@ -43,6 +44,7 @@ const statuses = ["Pending", "In Progress", "Completed"];
 export default function Tasks() {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
+  const { user } = useAuth();
 
   const { data: tasks, isLoading } = useQuery<Task[]>({
     queryKey: ["/api/tasks"],
@@ -86,6 +88,23 @@ export default function Tasks() {
       queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
     },
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/tasks/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      toast({ title: "Success", description: "Task deleted successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete task", variant: "destructive" });
+    },
+  });
+
+  const handleDelete = (id: string, title: string) => {
+    if (confirm(`Are you sure you want to delete task "${title}"? This action cannot be undone.`)) {
+      deleteMutation.mutate(id);
+    }
+  };
 
   const onSubmit = (data: any) => {
     const cleanedData = {
@@ -310,6 +329,16 @@ export default function Tasks() {
                       <span>Created: {new Date(task.createdAt).toLocaleDateString()}</span>
                     </div>
                   </div>
+                  {user?.role === "Admin" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleDelete(task.id, task.title)}
+                      data-testid={`button-delete-${task.id}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>

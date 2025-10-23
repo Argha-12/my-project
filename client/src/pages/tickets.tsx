@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Download, Filter, X } from "lucide-react";
+import { Plus, Download, Filter, X, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
@@ -111,6 +111,23 @@ export default function Tickets() {
       toast({ title: "Error", description: "Failed to create ticket", variant: "destructive" });
     },
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/tickets/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tickets"] });
+      toast({ title: "Success", description: "Ticket deleted successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete ticket", variant: "destructive" });
+    },
+  });
+
+  const handleDelete = (id: string, title: string) => {
+    if (confirm(`Are you sure you want to delete ticket "${title}"? This action cannot be undone.`)) {
+      deleteMutation.mutate(id);
+    }
+  };
 
   const onSubmit = (data: any) => {
     const cleanedData = {
@@ -540,6 +557,16 @@ export default function Tickets() {
                       <span>Created: {new Date(ticket.createdAt).toLocaleDateString()}</span>
                     </div>
                   </div>
+                  {currentUser?.role === "Admin" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => handleDelete(ticket.id, ticket.title)}
+                      data-testid={`button-delete-${ticket.id}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>

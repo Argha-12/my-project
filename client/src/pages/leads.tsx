@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Download, UserPlus, Upload, FileDown } from "lucide-react";
+import { Plus, Download, UserPlus, Upload, FileDown, Trash2 } from "lucide-react";
 import { exportToCSV, downloadLeadsSample, parseCSV } from "@/lib/csvExport";
 import { canUserExport } from "@/lib/exportPermissions";
 import { Button } from "@/components/ui/button";
@@ -138,6 +138,23 @@ export default function Leads() {
       toast({ title: "Error", description: "Failed to import leads", variant: "destructive" });
     },
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/leads/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+      toast({ title: "Success", description: "Lead deleted successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete lead", variant: "destructive" });
+    },
+  });
+
+  const handleDelete = (id: string, leadName: string) => {
+    if (confirm(`Are you sure you want to delete "${leadName}"? This action cannot be undone.`)) {
+      deleteMutation.mutate(id);
+    }
+  };
 
   const onSubmit = (data: any) => {
     const cleanedData = {
@@ -491,6 +508,18 @@ export default function Leads() {
                             >
                               <UserPlus className="h-3 w-3" />
                               {lead.assignedTo ? "Reassign" : "Assign"}
+                            </Button>
+                          )}
+                          {user?.role === "Admin" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="w-full gap-1 mt-2"
+                              onClick={() => handleDelete(lead.id, lead.leadName)}
+                              data-testid={`button-delete-${lead.id}`}
+                            >
+                              <Trash2 className="h-3 w-3 text-destructive" />
+                              Delete
                             </Button>
                           )}
                         </CardContent>

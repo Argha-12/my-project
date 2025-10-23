@@ -93,6 +93,20 @@ Preferred communication style: Simple, everyday language.
     - Or implement with Twilio for both SMS and email
 - **Pending**: Notification service implementation once integration approach is decided
 
+### Admin-Only Delete Functionality ✅ (Partial)
+- **Backend Authorization**: All DELETE API endpoints now require Admin role via adminMiddleware
+- **Confirmation Dialogs**: Delete actions require user confirmation to prevent accidental data loss
+- **UI Implementation Status**:
+  - ✅ **Completed**: Leads, Tickets, Tasks, Customers, User Management
+  - 🔄 **Pending**: Expenses, Employees, Leave Requests, Attendance, Products, Vendors, IT Assets
+- **API Endpoints**: DELETE endpoints for all entities (leads, tickets, tasks, expenses, employees, leave requests, attendance, customers, products, vendors, IT assets, users)
+- **Security**: Only users with Admin role can delete any data across the platform
+- **UX**: Delete buttons display Trash icon in destructive color, visible only to Admin users
+- **Technical Implementation**: 
+  - Backend: All DELETE routes use adminMiddleware for authorization
+  - Frontend: Delete buttons conditionally rendered based on user.role === "Admin"
+  - Confirmation: JavaScript confirm() dialog with entity name and warning message
+
 ## System Architecture
 
 ### Frontend Architecture
