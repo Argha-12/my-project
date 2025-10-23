@@ -1,4 +1,4 @@
-# SmartCRM Design Guidelines
+# EcomartCRM Design Guidelines
 
 ## Design Approach
 

@@ -103,7 +103,7 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel className="text-lg font-serif font-semibold text-foreground px-4 py-3">
-            SmartCRM
+            EcomartCRM
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>

@@ -39,7 +39,7 @@ export default function Dashboard() {
     <div className="space-y-8">
       <div>
         <h1 className="text-3xl font-bold font-serif" data-testid="text-dashboard-title">
-          Welcome to SmartCRM
+          Welcome to EcomartCRM
         </h1>
         <p className="text-muted-foreground mt-2">
           Your all-in-one platform for IT system integration management
