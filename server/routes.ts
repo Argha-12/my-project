@@ -257,7 +257,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/leads/:id", authMiddleware, async (req, res) => {
+  app.delete("/api/leads/:id", adminMiddleware, async (req, res) => {
     try {
       await storage.deleteLead(req.params.id);
       res.status(204).send();
@@ -401,7 +401,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/tickets/:id", authMiddleware, async (req, res) => {
+  app.delete("/api/tickets/:id", adminMiddleware, async (req, res) => {
     try {
       await storage.deleteTicket(req.params.id);
       res.status(204).send();
@@ -454,7 +454,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/tasks/:id", authMiddleware, async (req, res) => {
+  app.delete("/api/tasks/:id", adminMiddleware, async (req, res) => {
     try {
       await storage.deleteTask(req.params.id);
       res.status(204).send();
@@ -528,7 +528,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/expenses/:id", authMiddleware, async (req, res) => {
+  app.delete("/api/expenses/:id", adminMiddleware, async (req, res) => {
     try {
       await storage.deleteExpense(req.params.id);
       res.status(204).send();
@@ -673,7 +673,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/employees/:id", authMiddleware, async (req, res) => {
+  app.delete("/api/employees/:id", adminMiddleware, async (req, res) => {
     try {
       await storage.deleteEmployee(req.params.id);
       res.status(204).send();
@@ -771,7 +771,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/leave-requests/:id", authMiddleware, async (req, res) => {
+  app.delete("/api/leave-requests/:id", adminMiddleware, async (req, res) => {
     try {
       await storage.deleteLeaveRequest(req.params.id);
       res.status(204).send();
@@ -875,7 +875,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/attendance/:id", authMiddleware, async (req, res) => {
+  app.delete("/api/attendance/:id", adminMiddleware, async (req, res) => {
     try {
       await storage.deleteAttendance(req.params.id);
       res.status(204).send();
@@ -972,7 +972,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/customers/:id", authMiddleware, async (req, res) => {
+  app.delete("/api/customers/:id", adminMiddleware, async (req, res) => {
     try {
       await storage.deleteCustomer(req.params.id);
       res.status(204).send();
@@ -1054,7 +1054,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/products/:id", authMiddleware, async (req, res) => {
+  app.delete("/api/products/:id", adminMiddleware, async (req, res) => {
     try {
       await storage.deleteProduct(req.params.id);
       res.status(204).send();
@@ -1136,7 +1136,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/vendors/:id", authMiddleware, async (req, res) => {
+  app.delete("/api/vendors/:id", adminMiddleware, async (req, res) => {
     try {
       await storage.deleteVendor(req.params.id);
       res.status(204).send();
@@ -1218,7 +1218,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete("/api/it-assets/:id", authMiddleware, async (req, res) => {
+  app.delete("/api/it-assets/:id", adminMiddleware, async (req, res) => {
     try {
       await storage.deleteITAsset(req.params.id);
       res.status(204).send();
