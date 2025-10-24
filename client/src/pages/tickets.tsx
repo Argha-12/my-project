@@ -79,7 +79,7 @@ export default function Tickets() {
   });
 
   const { data: currentUser } = useQuery<User>({
-    queryKey: ["/api/user"],
+    queryKey: ["/api/auth/me"],
   });
 
   const hasExportPermission = canUserExport(currentUser);
