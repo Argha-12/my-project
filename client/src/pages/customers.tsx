@@ -501,7 +501,7 @@ export default function CustomersPage() {
                 Add Customer
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-w-2xl md:max-w-3xl lg:max-w-4xl">
               <DialogHeader>
                 <DialogTitle>{editingCustomer ? "Edit Customer" : "Create Contact"}</DialogTitle>
               </DialogHeader>

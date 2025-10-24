@@ -302,7 +302,7 @@ export default function Employees() {
                 Add Employee
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="max-w-xl md:max-w-2xl">
             <DialogHeader>
               <DialogTitle>{editingEmployee ? "Edit Employee" : "Add New Employee"}</DialogTitle>
             </DialogHeader>
@@ -632,7 +632,7 @@ export default function Employees() {
 
       {/* Import Results Dialog */}
       <Dialog open={!!importResults} onOpenChange={() => setImportResults(null)}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-xl md:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Import Results</DialogTitle>
           </DialogHeader>

@@ -271,7 +271,7 @@ export default function Tickets() {
                 Create Ticket
               </Button>
             </DialogTrigger>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-xl md:max-w-2xl">
             <DialogHeader>
               <DialogTitle>{editingTicket ? "Edit Ticket" : "Create Support Ticket"}</DialogTitle>
             </DialogHeader>

@@ -295,7 +295,7 @@ export default function Vendors() {
                 Add Vendor
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="max-w-xl md:max-w-2xl">
               <DialogHeader>
                 <DialogTitle>{editingVendor ? "Edit Vendor" : "Add New Vendor"}</DialogTitle>
               </DialogHeader>

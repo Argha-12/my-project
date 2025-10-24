@@ -324,7 +324,7 @@ export default function ITAssets() {
                 Add Asset
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="max-w-xl md:max-w-2xl">
               <DialogHeader>
                 <DialogTitle>{editingAsset ? "Edit IT Asset" : "Add New IT Asset"}</DialogTitle>
               </DialogHeader>

@@ -207,7 +207,7 @@ export default function Expenses() {
               Add Expense
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-xl md:max-w-2xl">
             <DialogHeader>
               <DialogTitle>{editingExpense ? "Edit Expense" : "Add New Expense"}</DialogTitle>
             </DialogHeader>

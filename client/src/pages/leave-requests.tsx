@@ -172,7 +172,7 @@ export default function LeaveRequests() {
               Request Leave
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-xl md:max-w-2xl">
             <DialogHeader>
               <DialogTitle>{editingRequest ? "Edit Leave Request" : "New Leave Request"}</DialogTitle>
             </DialogHeader>

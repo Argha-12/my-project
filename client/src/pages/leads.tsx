@@ -84,7 +84,7 @@ export default function Leads() {
       company: "",
       contactEmail: "",
       contactPhone: "",
-      status: "New" as const,
+      status: "New",
       assignedTo: "",
       dealValue: "",
       expectedClosure: undefined,
@@ -180,10 +180,10 @@ export default function Leads() {
       company: lead.company,
       contactEmail: lead.contactEmail,
       contactPhone: lead.contactPhone || "",
-      status: lead.status,
+      status: lead.status as any,
       assignedTo: lead.assignedTo || "",
       dealValue: lead.dealValue || "",
-      expectedClosure: lead.expectedClosure ? new Date(lead.expectedClosure).toISOString().split('T')[0] : undefined,
+      expectedClosure: lead.expectedClosure ? (new Date(lead.expectedClosure).toISOString().split('T')[0] as any) : undefined,
       productService: lead.productService || "",
     });
     setOpen(true);
@@ -291,7 +291,7 @@ export default function Leads() {
                 Add Lead
               </Button>
             </DialogTrigger>
-          <DialogContent className="max-w-2xl">
+          <DialogContent className="max-w-xl md:max-w-2xl">
             <DialogHeader>
               <DialogTitle>{editingLead ? "Edit Lead" : "Add New Lead"}</DialogTitle>
             </DialogHeader>
