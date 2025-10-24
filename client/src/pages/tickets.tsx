@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Download, Filter, X, Trash2 } from "lucide-react";
+import { Plus, Download, Filter, X, Trash2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
@@ -62,6 +62,7 @@ const productServices = [
 
 export default function Tickets() {
   const [open, setOpen] = useState(false);
+  const [editingTicket, setEditingTicket] = useState<Ticket | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
@@ -112,6 +113,21 @@ export default function Tickets() {
     },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) => 
+      apiRequest("PATCH", `/api/tickets/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tickets"] });
+      toast({ title: "Success", description: "Ticket updated successfully" });
+      setOpen(false);
+      setEditingTicket(null);
+      form.reset();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update ticket", variant: "destructive" });
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiRequest("DELETE", `/api/tickets/${id}`),
     onSuccess: () => {
@@ -129,12 +145,34 @@ export default function Tickets() {
     }
   };
 
+  const handleEdit = (ticket: Ticket) => {
+    setEditingTicket(ticket);
+    form.reset({
+      title: ticket.title,
+      customerName: ticket.customerName,
+      customerEmail: ticket.customerEmail || "",
+      customerMobile: ticket.customerMobile || "",
+      issueCategory: ticket.issueCategory,
+      description: ticket.description,
+      priority: ticket.priority,
+      assignedEngineer: ticket.assignedEngineer || "",
+      status: ticket.status,
+      productService: ticket.productService || "",
+    });
+    setOpen(true);
+  };
+
   const onSubmit = (data: any) => {
     const cleanedData = {
       ...data,
       assignedEngineer: data.assignedEngineer || null,
     };
-    createMutation.mutate(cleanedData);
+    
+    if (editingTicket) {
+      updateMutation.mutate({ id: editingTicket.id, data: cleanedData });
+    } else {
+      createMutation.mutate(cleanedData);
+    }
   };
 
   const handleExport = () => {
@@ -220,7 +258,13 @@ export default function Tickets() {
               </Button>
             </>
           )}
-          <Dialog open={open} onOpenChange={setOpen}>
+          <Dialog open={open} onOpenChange={(isOpen) => {
+            setOpen(isOpen);
+            if (!isOpen) {
+              setEditingTicket(null);
+              form.reset();
+            }
+          }}>
             <DialogTrigger asChild>
               <Button className="gap-2" data-testid="button-add-ticket">
                 <Plus className="h-4 w-4" />
@@ -229,7 +273,7 @@ export default function Tickets() {
             </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Create Support Ticket</DialogTitle>
+              <DialogTitle>{editingTicket ? "Edit Ticket" : "Create Support Ticket"}</DialogTitle>
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -434,8 +478,8 @@ export default function Tickets() {
                   <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel">
                     Cancel
                   </Button>
-                  <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit-ticket">
-                    {createMutation.isPending ? "Creating..." : "Create Ticket"}
+                  <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-submit-ticket">
+                    {createMutation.isPending || updateMutation.isPending ? (editingTicket ? "Updating..." : "Creating...") : (editingTicket ? "Update Ticket" : "Create Ticket")}
                   </Button>
                 </div>
               </form>
@@ -558,14 +602,24 @@ export default function Tickets() {
                     </div>
                   </div>
                   {currentUser?.role === "Admin" && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleDelete(ticket.id, ticket.title)}
-                      data-testid={`button-delete-${ticket.id}`}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleEdit(ticket)}
+                        data-testid={`button-edit-${ticket.id}`}
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDelete(ticket.id, ticket.title)}
+                        data-testid={`button-delete-${ticket.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
                   )}
                 </div>
               </CardContent>
