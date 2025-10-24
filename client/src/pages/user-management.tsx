@@ -36,7 +36,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { z } from "zod";
 
-const userFormSchema = insertUserSchema.omit({ createdAt: true });
+const userFormSchema = insertUserSchema;
 
 const roles = ["Admin", "Sales", "Support", "HR"];
 const statuses = ["Active", "Inactive"];
@@ -58,9 +58,9 @@ export default function UserManagement() {
       password: "",
       name: "",
       email: "",
-      role: "Sales" as const,
-      status: "Active" as const,
-      hierarchyLevel: "" as any,
+      role: "Sales",
+      status: "Active",
+      hierarchyLevel: undefined,
       department: "",
       phoneNumber: "",
       reportsTo: "",
@@ -127,9 +127,9 @@ export default function UserManagement() {
       password: "",
       name: user.name,
       email: user.email,
-      role: user.role,
-      status: user.status || "Active",
-      hierarchyLevel: user.hierarchyLevel || "" as any,
+      role: user.role as any,
+      status: (user.status || "Active") as any,
+      hierarchyLevel: (user.hierarchyLevel || undefined) as any,
       department: user.department || "",
       phoneNumber: user.phoneNumber || "",
       reportsTo: user.reportsTo || "",
