@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Check, X, Calendar } from "lucide-react";
+import { Plus, Pencil, Trash2, Check, X, Calendar } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,6 +40,7 @@ const leaveTypes = ["Sick Leave", "Casual Leave", "Earned Leave", "Unpaid Leave"
 
 export default function LeaveRequests() {
   const [open, setOpen] = useState(false);
+  const [editingRequest, setEditingRequest] = useState<LeaveRequest | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -55,12 +56,12 @@ export default function LeaveRequests() {
     resolver: zodResolver(insertLeaveRequestSchema),
     defaultValues: {
       employeeId: "",
-      leaveType: "Casual Leave" as const,
+      leaveType: undefined,
       startDate: "",
       endDate: "",
       reason: "",
-      status: "Pending" as const,
-      approverId: null,
+      status: undefined,
+      approverId: undefined,
       reportingHeadId: "",
     },
   });
@@ -75,6 +76,29 @@ export default function LeaveRequests() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to submit leave request", variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) =>
+      apiRequest("PATCH", `/api/leave-requests/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
+      toast({ title: "Success", description: "Leave request updated successfully" });
+      setOpen(false);
+      setEditingRequest(null);
+      form.reset();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update leave request", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/leave-requests/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leave-requests"] });
+      toast({ title: "Success", description: "Leave request deleted" });
     },
   });
 
@@ -100,8 +124,27 @@ export default function LeaveRequests() {
     },
   });
 
+  const handleEdit = (request: LeaveRequest) => {
+    setEditingRequest(request);
+    form.reset({
+      employeeId: request.employeeId || "",
+      leaveType: request.leaveType,
+      startDate: request.startDate ? new Date(request.startDate).toISOString().split('T')[0] : "",
+      endDate: request.endDate ? new Date(request.endDate).toISOString().split('T')[0] : "",
+      reason: request.reason || "",
+      status: request.status,
+      approverId: request.approverId || undefined,
+      reportingHeadId: request.reportingHeadId || "",
+    } as any);
+    setOpen(true);
+  };
+
   const onSubmit = (data: any) => {
-    createMutation.mutate(data);
+    if (editingRequest) {
+      updateMutation.mutate({ id: editingRequest.id, data });
+    } else {
+      createMutation.mutate(data);
+    }
   };
 
   const pendingRequests = leaveRequests?.filter(req => req.status === "Pending").length || 0;
@@ -116,7 +159,13 @@ export default function LeaveRequests() {
           <h1 className="text-3xl font-bold font-serif" data-testid="text-leave-requests-title">Leave Requests</h1>
           <p className="text-muted-foreground mt-2">Manage employee leave applications</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={(open) => {
+          setOpen(open);
+          if (!open) {
+            setEditingRequest(null);
+            form.reset();
+          }
+        }}>
           <DialogTrigger asChild>
             <Button className="gap-2" data-testid="button-add-leave-request">
               <Plus className="h-4 w-4" />
@@ -125,7 +174,7 @@ export default function LeaveRequests() {
           </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle>New Leave Request</DialogTitle>
+              <DialogTitle>{editingRequest ? "Edit Leave Request" : "New Leave Request"}</DialogTitle>
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -190,7 +239,7 @@ export default function LeaveRequests() {
                           <Input
                             type="date"
                             {...field}
-                            value={field.value && typeof field.value !== 'string' && field.value instanceof Date ? field.value.toISOString().split('T')[0] : field.value || ""}
+                            value={typeof field.value === 'string' ? field.value : (field.value ? (field.value as Date).toISOString().split('T')[0] : "")}
                             onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value) : "")}
                             data-testid="input-start-date"
                           />
@@ -209,7 +258,7 @@ export default function LeaveRequests() {
                           <Input
                             type="date"
                             {...field}
-                            value={field.value && typeof field.value !== 'string' && field.value instanceof Date ? field.value.toISOString().split('T')[0] : field.value || ""}
+                            value={typeof field.value === 'string' ? field.value : (field.value ? (field.value as Date).toISOString().split('T')[0] : "")}
                             onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value) : "")}
                             data-testid="input-end-date"
                           />
@@ -267,8 +316,8 @@ export default function LeaveRequests() {
                   <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel">
                     Cancel
                   </Button>
-                  <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit-leave-request">
-                    {createMutation.isPending ? "Submitting..." : "Submit Request"}
+                  <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-submit-leave-request">
+                    {(createMutation.isPending || updateMutation.isPending) ? "Saving..." : editingRequest ? "Update" : "Submit Request"}
                   </Button>
                 </div>
               </form>
@@ -348,6 +397,26 @@ export default function LeaveRequests() {
                       </div>
                     </div>
                     <div className="text-right">
+                      {user?.role === "Admin" && (
+                        <div className="flex gap-2 mb-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleEdit(request)}
+                            data-testid={`button-edit-leave-${request.id}`}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => deleteMutation.mutate(request.id)}
+                            data-testid={`button-delete-leave-${request.id}`}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      )}
                       {canApprove && request.status === "Pending" && (
                         <div className="flex gap-2">
                           <Button

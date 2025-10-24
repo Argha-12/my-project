@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Check, X } from "lucide-react";
+import { Plus, Pencil, Trash2, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
 import { Card, CardContent } from "@/components/ui/card";
@@ -40,6 +40,7 @@ const categories = ["Travel", "Hardware", "Software", "AMC Renewal", "Training",
 
 export default function Expenses() {
   const [open, setOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -64,7 +65,7 @@ export default function Expenses() {
       amount: "",
       description: "",
       requestedBy: "",
-      approvalStatus: "Pending" as const,
+      approvalStatus: undefined,
       expenseDate: new Date(),
       receipt: "",
       travelType: undefined,
@@ -94,6 +95,29 @@ export default function Expenses() {
     },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) =>
+      apiRequest("PATCH", `/api/expenses/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+      toast({ title: "Success", description: "Expense updated successfully" });
+      setOpen(false);
+      setEditingExpense(null);
+      form.reset();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update expense", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/expenses/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/expenses"] });
+      toast({ title: "Success", description: "Expense deleted" });
+    },
+  });
+
   const approveMutation = useMutation({
     mutationFn: (id: string) => apiRequest("PATCH", `/api/expenses/${id}/approve`, {}),
     onSuccess: () => {
@@ -116,6 +140,28 @@ export default function Expenses() {
     },
   });
 
+  const handleEdit = (expense: Expense) => {
+    setEditingExpense(expense);
+    form.reset({
+      category: expense.category || "",
+      amount: expense.amount || "",
+      description: expense.description || "",
+      requestedBy: expense.requestedBy || "",
+      approvalStatus: expense.approvalStatus,
+      expenseDate: expense.expenseDate ? new Date(expense.expenseDate) : new Date(),
+      receipt: expense.receipt || "",
+      travelType: expense.travelType || undefined,
+      fooding: expense.fooding || "",
+      lodging: expense.lodging || "",
+      rentCar: expense.rentCar || "",
+      perKmRate: expense.perKmRate || "",
+      distanceKm: expense.distanceKm || "",
+      miscellaneous: expense.miscellaneous || "",
+      reportingHeadId: expense.reportingHeadId || "",
+    } as any);
+    setOpen(true);
+  };
+
   const onSubmit = (data: any) => {
     const cleanedData = {
       ...data,
@@ -129,7 +175,11 @@ export default function Expenses() {
       distanceKm: data.category === "Travel" && data.distanceKm ? data.distanceKm : null,
       miscellaneous: data.category === "Travel" && data.miscellaneous ? data.miscellaneous : null,
     };
-    createMutation.mutate(cleanedData);
+    if (editingExpense) {
+      updateMutation.mutate({ id: editingExpense.id, data: cleanedData });
+    } else {
+      createMutation.mutate(cleanedData);
+    }
   };
 
   const totalExpenses = expenses?.reduce((sum, exp) => sum + parseFloat(exp.amount), 0) || 0;
@@ -144,7 +194,13 @@ export default function Expenses() {
           <h1 className="text-3xl font-bold font-serif" data-testid="text-expenses-title">Expenses</h1>
           <p className="text-muted-foreground mt-2">Track and manage team expenses</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={(open) => {
+          setOpen(open);
+          if (!open) {
+            setEditingExpense(null);
+            form.reset();
+          }
+        }}>
           <DialogTrigger asChild>
             <Button className="gap-2" data-testid="button-add-expense">
               <Plus className="h-4 w-4" />
@@ -153,7 +209,7 @@ export default function Expenses() {
           </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Add New Expense</DialogTitle>
+              <DialogTitle>{editingExpense ? "Edit Expense" : "Add New Expense"}</DialogTitle>
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -422,8 +478,8 @@ export default function Expenses() {
                   <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel">
                     Cancel
                   </Button>
-                  <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit-expense">
-                    {createMutation.isPending ? "Creating..." : "Add Expense"}
+                  <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-submit-expense">
+                    {(createMutation.isPending || updateMutation.isPending) ? "Saving..." : editingExpense ? "Update" : "Add Expense"}
                   </Button>
                 </div>
               </form>
@@ -538,6 +594,26 @@ export default function Expenses() {
                     <p className="text-2xl font-bold font-serif text-primary" data-testid={`text-expense-amount-${expense.id}`}>
                       ₹{parseFloat(expense.amount).toLocaleString("en-IN")}
                     </p>
+                    {user?.role === "Admin" && (
+                      <div className="flex gap-2 mt-3 justify-end">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEdit(expense)}
+                          data-testid={`button-edit-${expense.id}`}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => deleteMutation.mutate(expense.id)}
+                          data-testid={`button-delete-${expense.id}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    )}
                     {(
                       (user?.role === "Admin" || user?.role === "HR") ||
                       user?.hierarchyLevel === "Super Admin" ||

@@ -14,12 +14,13 @@ import { insertAttendanceSchema, type Attendance, type Employee } from "@shared/
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
-import { Calendar, Clock, Users, Plus, Trash2 } from "lucide-react";
+import { Calendar, Clock, Users, Plus, Pencil, Trash2 } from "lucide-react";
 import { format } from "date-fns";
 import { z } from "zod";
 
 export default function AttendancePage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editingAttendance, setEditingAttendance] = useState<Attendance | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -44,7 +45,7 @@ export default function AttendancePage() {
       date: "",
       checkInTime: "",
       checkOutTime: "",
-      status: "Present" as const,
+      status: undefined,
       notes: "",
       markedBy: user?.id || null,
     },
@@ -63,6 +64,21 @@ export default function AttendancePage() {
     },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) =>
+      apiRequest("PATCH", `/api/attendance/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/attendance"] });
+      toast({ title: "Success", description: "Attendance updated successfully" });
+      setIsDialogOpen(false);
+      setEditingAttendance(null);
+      form.reset();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update attendance", variant: "destructive" });
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiRequest("DELETE", `/api/attendance/${id}`),
     onSuccess: () => {
@@ -70,6 +86,20 @@ export default function AttendancePage() {
       toast({ title: "Success", description: "Attendance record deleted" });
     },
   });
+
+  const handleEdit = (attendance: Attendance) => {
+    setEditingAttendance(attendance);
+    form.reset({
+      employeeId: attendance.employeeId || "",
+      date: attendance.date ? new Date(attendance.date).toISOString().split('T')[0] : "",
+      checkInTime: attendance.checkInTime ? new Date(attendance.checkInTime).toTimeString().split(' ')[0].substring(0,5) : "",
+      checkOutTime: attendance.checkOutTime ? new Date(attendance.checkOutTime).toTimeString().split(' ')[0].substring(0,5) : "",
+      status: attendance.status,
+      notes: attendance.notes || "",
+      markedBy: user?.id || null,
+    } as any);
+    setIsDialogOpen(true);
+  };
 
   const onSubmit = (data: any) => {
     const payload = {
@@ -80,7 +110,11 @@ export default function AttendancePage() {
       checkOutTime: data.checkOutTime ? new Date(`${data.date}T${data.checkOutTime}`) : null,
       markedBy: user?.id || null,
     };
-    createMutation.mutate(payload);
+    if (editingAttendance) {
+      updateMutation.mutate({ id: editingAttendance.id, data: payload });
+    } else {
+      createMutation.mutate(payload);
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -113,7 +147,13 @@ export default function AttendancePage() {
           <h1 className="text-3xl font-bold" data-testid="text-attendance-title">Attendance</h1>
           <p className="text-muted-foreground">Track employee attendance and working hours</p>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <Dialog open={isDialogOpen} onOpenChange={(open) => {
+          setIsDialogOpen(open);
+          if (!open) {
+            setEditingAttendance(null);
+            form.reset();
+          }
+        }}>
           <DialogTrigger asChild>
             <Button data-testid="button-mark-attendance">
               <Plus className="w-4 h-4 mr-2" />
@@ -122,7 +162,7 @@ export default function AttendancePage() {
           </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Mark Attendance</DialogTitle>
+              <DialogTitle>{editingAttendance ? "Edit Attendance" : "Mark Attendance"}</DialogTitle>
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -266,10 +306,10 @@ export default function AttendancePage() {
                   </Button>
                   <Button
                     type="submit"
-                    disabled={createMutation.isPending}
+                    disabled={createMutation.isPending || updateMutation.isPending}
                     data-testid="button-submit"
                   >
-                    {createMutation.isPending ? "Saving..." : "Save"}
+                    {(createMutation.isPending || updateMutation.isPending) ? "Saving..." : editingAttendance ? "Update" : "Save"}
                   </Button>
                 </div>
               </form>
@@ -363,14 +403,24 @@ export default function AttendancePage() {
                       </div>
                     </div>
                     {(user?.role === "Admin" || user?.role === "HR") && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => deleteMutation.mutate(record.id)}
-                        data-testid={`button-delete-${record.id}`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleEdit(record)}
+                          data-testid={`button-edit-${record.id}`}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => deleteMutation.mutate(record.id)}
+                          data-testid={`button-delete-${record.id}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
                     )}
                   </div>
                 </CardContent>

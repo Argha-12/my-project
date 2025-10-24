@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Upload, Download, Package } from "lucide-react";
+import { Plus, Pencil, Trash2, Upload, Download, Package } from "lucide-react";
 import Papa from "papaparse";
 import { canUserExport } from "@/lib/exportPermissions";
 import { Button } from "@/components/ui/button";
@@ -32,6 +32,7 @@ import { exportToCSV } from "@/lib/csvExport";
 
 export default function Products() {
   const [open, setOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -70,6 +71,29 @@ export default function Products() {
     },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) =>
+      apiRequest("PATCH", `/api/products/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      toast({ title: "Success", description: "Product updated successfully" });
+      setOpen(false);
+      setEditingProduct(null);
+      form.reset();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update product", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/products/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/products"] });
+      toast({ title: "Success", description: "Product deleted" });
+    },
+  });
+
   const bulkImportMutation = useMutation({
     mutationFn: (data: any[]) => apiRequest("POST", "/api/products/bulk-import", data),
     onSuccess: (response: any) => {
@@ -89,8 +113,25 @@ export default function Products() {
     },
   });
 
+  const handleEdit = (product: Product) => {
+    setEditingProduct(product);
+    form.reset({
+      name: product.name || "",
+      description: product.description || "",
+      category: product.category || "",
+      sku: product.sku || "",
+      price: product.price || "",
+      stock: product.stock || 0,
+    });
+    setOpen(true);
+  };
+
   const onSubmit = (data: any) => {
-    createMutation.mutate(data);
+    if (editingProduct) {
+      updateMutation.mutate({ id: editingProduct.id, data });
+    } else {
+      createMutation.mutate(data);
+    }
   };
 
   const handleDownloadSample = () => {
@@ -235,7 +276,13 @@ export default function Products() {
               Export CSV
             </Button>
           )}
-          <Dialog open={open} onOpenChange={setOpen}>
+          <Dialog open={open} onOpenChange={(open) => {
+            setOpen(open);
+            if (!open) {
+              setEditingProduct(null);
+              form.reset();
+            }
+          }}>
             <DialogTrigger asChild>
               <Button data-testid="button-add-product">
                 <Plus className="h-4 w-4 mr-2" />
@@ -244,7 +291,7 @@ export default function Products() {
             </DialogTrigger>
             <DialogContent className="max-w-2xl">
               <DialogHeader>
-                <DialogTitle>Add New Product</DialogTitle>
+                <DialogTitle>{editingProduct ? "Edit Product" : "Add New Product"}</DialogTitle>
               </DialogHeader>
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -350,10 +397,10 @@ export default function Products() {
                     </Button>
                     <Button 
                       type="submit" 
-                      disabled={createMutation.isPending}
+                      disabled={createMutation.isPending || updateMutation.isPending}
                       data-testid="button-submit"
                     >
-                      Add Product
+                      {(createMutation.isPending || updateMutation.isPending) ? "Saving..." : editingProduct ? "Update" : "Add Product"}
                     </Button>
                   </div>
                 </form>
@@ -375,6 +422,26 @@ export default function Products() {
                       {product.name}
                     </CardTitle>
                   </div>
+                  {currentUser?.role === "Admin" && (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleEdit(product)}
+                        data-testid={`button-edit-${product.id}`}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => deleteMutation.mutate(product.id)}
+                        data-testid={`button-delete-${product.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </CardHeader>
               <CardContent className="space-y-2">

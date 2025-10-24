@@ -93,9 +93,9 @@ export default function Tickets() {
       customerMobile: "",
       issueCategory: "",
       description: "",
-      priority: "Medium" as const,
+      priority: undefined,
       assignedEngineer: "",
-      status: "Open" as const,
+      status: undefined,
       productService: "",
     },
   });
@@ -158,7 +158,7 @@ export default function Tickets() {
       assignedEngineer: ticket.assignedEngineer || "",
       status: ticket.status,
       productService: ticket.productService || "",
-    });
+    } as any);
     setOpen(true);
   };
 

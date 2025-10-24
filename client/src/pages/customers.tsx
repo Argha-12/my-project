@@ -15,7 +15,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertCustomerSchema, type Customer, type User, type Ticket } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Trash2, Building2, Mail, Phone, MapPin, Download, Copy, History, Calendar, AlertCircle, Upload, FileDown } from "lucide-react";
+import { Plus, Pencil, Trash2, Building2, Mail, Phone, MapPin, Download, Copy, History, Calendar, AlertCircle, Upload, FileDown } from "lucide-react";
 import { exportToCSV } from "@/lib/csvExport";
 import { canUserExport } from "@/lib/exportPermissions";
 import { format } from "date-fns";
@@ -151,6 +151,7 @@ function SupportHistoryDialog({ customer, users }: { customer: Customer; users: 
 export default function CustomersPage() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const { toast } = useToast();
 
   const { data: customers } = useQuery<Customer[]>({
@@ -198,10 +199,10 @@ export default function CustomersPage() {
       otherZipCode: "",
       otherCountry: "",
       description: "",
-      dateOfBirth: null,
+      dateOfBirth: undefined,
       emailOptOut: false,
-      assignedTo: null,
-      reportingTo: null,
+      assignedTo: undefined,
+      reportingTo: undefined,
       vendorName: "",
       accountName: "",
     },
@@ -220,6 +221,21 @@ export default function CustomersPage() {
     },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) => 
+      apiRequest("PATCH", `/api/customers/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
+      toast({ title: "Success", description: "Customer updated successfully" });
+      setIsDialogOpen(false);
+      setEditingCustomer(null);
+      form.reset();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update customer", variant: "destructive" });
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: string) => apiRequest("DELETE", `/api/customers/${id}`),
     onSuccess: () => {
@@ -227,6 +243,47 @@ export default function CustomersPage() {
       toast({ title: "Success", description: "Customer deleted" });
     },
   });
+
+  const handleEdit = (customer: Customer) => {
+    setEditingCustomer(customer);
+    form.reset({
+      firstName: customer.firstName || "",
+      lastName: customer.lastName || "",
+      name: customer.name || "",
+      company: customer.company || "",
+      email: customer.email || "",
+      phone: customer.phone || "",
+      mobile: customer.mobile || "",
+      otherPhone: customer.otherPhone || "",
+      homePhone: customer.homePhone || "",
+      fax: customer.fax || "",
+      title: customer.title || "",
+      department: customer.department || "",
+      leadSource: customer.leadSource || "",
+      assistant: customer.assistant || "",
+      secondaryEmail: customer.secondaryEmail || "",
+      skypeId: customer.skypeId || "",
+      twitter: customer.twitter || "",
+      address: customer.address || "",
+      city: customer.city || "",
+      state: customer.state || "",
+      zipCode: customer.zipCode || "",
+      country: customer.country || "",
+      otherAddress: customer.otherAddress || "",
+      otherCity: customer.otherCity || "",
+      otherState: customer.otherState || "",
+      otherZipCode: customer.otherZipCode || "",
+      otherCountry: customer.otherCountry || "",
+      description: customer.description || "",
+      dateOfBirth: customer.dateOfBirth ? new Date(customer.dateOfBirth).toISOString().split('T')[0] : undefined,
+      emailOptOut: customer.emailOptOut || false,
+      assignedTo: customer.assignedTo || undefined,
+      reportingTo: customer.reportingTo || undefined,
+      vendorName: customer.vendorName || "",
+      accountName: customer.accountName || "",
+    } as any);
+    setIsDialogOpen(true);
+  };
 
   const onSubmit = (data: any) => {
     // Generate full name from first and last name if provided
@@ -241,7 +298,12 @@ export default function CustomersPage() {
       reportingTo: data.reportingTo || null,
       dateOfBirth: data.dateOfBirth || null,
     };
-    createMutation.mutate(cleanedData);
+    
+    if (editingCustomer) {
+      updateMutation.mutate({ id: editingCustomer.id, data: cleanedData });
+    } else {
+      createMutation.mutate(cleanedData);
+    }
   };
 
   const userMap = new Map(users?.map(u => [u.id, u.name]) || []);
@@ -426,7 +488,13 @@ export default function CustomersPage() {
               Export CSV
             </Button>
           )}
-          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+          <Dialog open={isDialogOpen} onOpenChange={(open) => {
+            setIsDialogOpen(open);
+            if (!open) {
+              setEditingCustomer(null);
+              form.reset();
+            }
+          }}>
             <DialogTrigger asChild>
               <Button data-testid="button-add-customer">
                 <Plus className="w-4 h-4 mr-2" />
@@ -435,7 +503,7 @@ export default function CustomersPage() {
             </DialogTrigger>
             <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
-                <DialogTitle>Create Contact</DialogTitle>
+                <DialogTitle>{editingCustomer ? "Edit Customer" : "Create Contact"}</DialogTitle>
               </DialogHeader>
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -700,7 +768,7 @@ export default function CustomersPage() {
                                 type="date"
                                 {...field}
                                 value={field.value || ""}
-                                onChange={(e) => field.onChange(e.target.value || null)}
+                                onChange={(e) => field.onChange(e.target.value || undefined)}
                                 data-testid="input-dob"
                               />
                             </FormControl>
@@ -1010,10 +1078,10 @@ export default function CustomersPage() {
                     </Button>
                     <Button
                       type="submit"
-                      disabled={createMutation.isPending}
+                      disabled={createMutation.isPending || updateMutation.isPending}
                       data-testid="button-submit"
                     >
-                      {createMutation.isPending ? "Saving..." : "Save"}
+                      {(createMutation.isPending || updateMutation.isPending) ? "Saving..." : editingCustomer ? "Update" : "Save"}
                     </Button>
                   </div>
                 </form>
@@ -1028,14 +1096,26 @@ export default function CustomersPage() {
           <Card key={customer.id} className="hover-elevate" data-testid={`card-customer-${customer.id}`}>
             <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0">
               <CardTitle className="text-lg" data-testid={`text-customer-name-${customer.id}`}>{customer.name}</CardTitle>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => deleteMutation.mutate(customer.id)}
-                data-testid={`button-delete-${customer.id}`}
-              >
-                <Trash2 className="w-4 h-4" />
-              </Button>
+              {currentUser?.role === "Admin" && (
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleEdit(customer)}
+                    data-testid={`button-edit-${customer.id}`}
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => deleteMutation.mutate(customer.id)}
+                    data-testid={`button-delete-${customer.id}`}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              )}
             </CardHeader>
             <CardContent className="space-y-2">
               <div className="flex items-center gap-2 text-sm">

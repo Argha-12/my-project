@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Upload, Download, Building2, Mail, Phone } from "lucide-react";
+import { Plus, Pencil, Trash2, Upload, Download, Building2, Mail, Phone } from "lucide-react";
 import Papa from "papaparse";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,6 +32,7 @@ import { canUserExport } from "@/lib/exportPermissions";
 
 export default function Vendors() {
   const [open, setOpen] = useState(false);
+  const [editingVendor, setEditingVendor] = useState<Vendor | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -71,6 +72,29 @@ export default function Vendors() {
     },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) =>
+      apiRequest("PATCH", `/api/vendors/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vendors"] });
+      toast({ title: "Success", description: "Vendor updated successfully" });
+      setOpen(false);
+      setEditingVendor(null);
+      form.reset();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update vendor", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/vendors/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vendors"] });
+      toast({ title: "Success", description: "Vendor deleted" });
+    },
+  });
+
   const bulkImportMutation = useMutation({
     mutationFn: (data: any[]) => apiRequest("POST", "/api/vendors/bulk-import", data),
     onSuccess: (response: any) => {
@@ -90,8 +114,26 @@ export default function Vendors() {
     },
   });
 
+  const handleEdit = (vendor: Vendor) => {
+    setEditingVendor(vendor);
+    form.reset({
+      name: vendor.name || "",
+      contactPerson: vendor.contactPerson || "",
+      email: vendor.email || "",
+      phone: vendor.phone || "",
+      address: vendor.address || "",
+      category: vendor.category || "",
+      paymentTerms: vendor.paymentTerms || "",
+    });
+    setOpen(true);
+  };
+
   const onSubmit = (data: any) => {
-    createMutation.mutate(data);
+    if (editingVendor) {
+      updateMutation.mutate({ id: editingVendor.id, data });
+    } else {
+      createMutation.mutate(data);
+    }
   };
 
   const handleDownloadSample = () => {
@@ -240,7 +282,13 @@ export default function Vendors() {
               Export CSV
             </Button>
           )}
-          <Dialog open={open} onOpenChange={setOpen}>
+          <Dialog open={open} onOpenChange={(open) => {
+            setOpen(open);
+            if (!open) {
+              setEditingVendor(null);
+              form.reset();
+            }
+          }}>
             <DialogTrigger asChild>
               <Button data-testid="button-add-vendor">
                 <Plus className="h-4 w-4 mr-2" />
@@ -249,7 +297,7 @@ export default function Vendors() {
             </DialogTrigger>
             <DialogContent className="max-w-2xl">
               <DialogHeader>
-                <DialogTitle>Add New Vendor</DialogTitle>
+                <DialogTitle>{editingVendor ? "Edit Vendor" : "Add New Vendor"}</DialogTitle>
               </DialogHeader>
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -364,10 +412,10 @@ export default function Vendors() {
                     </Button>
                     <Button 
                       type="submit" 
-                      disabled={createMutation.isPending}
+                      disabled={createMutation.isPending || updateMutation.isPending}
                       data-testid="button-submit"
                     >
-                      Add Vendor
+                      {(createMutation.isPending || updateMutation.isPending) ? "Saving..." : editingVendor ? "Update" : "Add Vendor"}
                     </Button>
                   </div>
                 </form>
@@ -389,6 +437,26 @@ export default function Vendors() {
                       {vendor.name}
                     </CardTitle>
                   </div>
+                  {currentUser?.role === "Admin" && (
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleEdit(vendor)}
+                        data-testid={`button-edit-${vendor.id}`}
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => deleteMutation.mutate(vendor.id)}
+                        data-testid={`button-delete-${vendor.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">

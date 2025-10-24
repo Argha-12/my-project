@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Upload, Download, Laptop, Calendar } from "lucide-react";
+import { Plus, Pencil, Trash2, Upload, Download, Laptop, Calendar } from "lucide-react";
 import Papa from "papaparse";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -43,6 +43,7 @@ const assetStatuses = ["Active", "Maintenance", "Retired", "Disposed"];
 
 export default function ITAssets() {
   const [open, setOpen] = useState(false);
+  const [editingAsset, setEditingAsset] = useState<ITAsset | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -67,9 +68,9 @@ export default function ITAssets() {
       assetType: "",
       serialNumber: "",
       purchaseDate: new Date(),
-      warrantyExpiry: null,
+      warrantyExpiry: undefined,
       assignedTo: "",
-      status: "Active" as const,
+      status: undefined,
       location: "",
       notes: "",
     },
@@ -85,6 +86,29 @@ export default function ITAssets() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to add IT asset", variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) =>
+      apiRequest("PATCH", `/api/it-assets/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/it-assets"] });
+      toast({ title: "Success", description: "IT asset updated successfully" });
+      setOpen(false);
+      setEditingAsset(null);
+      form.reset();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update IT asset", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/it-assets/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/it-assets"] });
+      toast({ title: "Success", description: "IT asset deleted" });
     },
   });
 
@@ -107,8 +131,28 @@ export default function ITAssets() {
     },
   });
 
+  const handleEdit = (asset: ITAsset) => {
+    setEditingAsset(asset);
+    form.reset({
+      assetName: asset.assetName || "",
+      assetType: asset.assetType || "",
+      serialNumber: asset.serialNumber || "",
+      purchaseDate: asset.purchaseDate ? new Date(asset.purchaseDate) : new Date(),
+      warrantyExpiry: asset.warrantyExpiry ? new Date(asset.warrantyExpiry) : undefined,
+      assignedTo: asset.assignedTo || "",
+      status: asset.status,
+      location: asset.location || "",
+      notes: asset.notes || "",
+    } as any);
+    setOpen(true);
+  };
+
   const onSubmit = (data: any) => {
-    createMutation.mutate(data);
+    if (editingAsset) {
+      updateMutation.mutate({ id: editingAsset.id, data });
+    } else {
+      createMutation.mutate(data);
+    }
   };
 
   const handleDownloadSample = () => {
@@ -267,7 +311,13 @@ export default function ITAssets() {
               Export CSV
             </Button>
           )}
-          <Dialog open={open} onOpenChange={setOpen}>
+          <Dialog open={open} onOpenChange={(open) => {
+            setOpen(open);
+            if (!open) {
+              setEditingAsset(null);
+              form.reset();
+            }
+          }}>
             <DialogTrigger asChild>
               <Button data-testid="button-add-asset">
                 <Plus className="h-4 w-4 mr-2" />
@@ -276,7 +326,7 @@ export default function ITAssets() {
             </DialogTrigger>
             <DialogContent className="max-w-2xl">
               <DialogHeader>
-                <DialogTitle>Add New IT Asset</DialogTitle>
+                <DialogTitle>{editingAsset ? "Edit IT Asset" : "Add New IT Asset"}</DialogTitle>
               </DialogHeader>
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -378,7 +428,7 @@ export default function ITAssets() {
                             <Input 
                               type="date" 
                               {...field}
-                              value={field.value ? (field.value instanceof Date ? format(field.value, "yyyy-MM-dd") : "") : ""}
+                              value={typeof field.value === 'string' ? field.value : (field.value ? format(field.value as Date, "yyyy-MM-dd") : "")}
                               onChange={(e) => field.onChange(e.target.value ? new Date(e.target.value) : null)}
                               data-testid="input-warranty-expiry" 
                             />
@@ -454,10 +504,10 @@ export default function ITAssets() {
                     </Button>
                     <Button 
                       type="submit" 
-                      disabled={createMutation.isPending}
+                      disabled={createMutation.isPending || updateMutation.isPending}
                       data-testid="button-submit"
                     >
-                      Add Asset
+                      {(createMutation.isPending || updateMutation.isPending) ? "Saving..." : editingAsset ? "Update" : "Add Asset"}
                     </Button>
                   </div>
                 </form>
@@ -479,7 +529,29 @@ export default function ITAssets() {
                       {asset.assetName}
                     </CardTitle>
                   </div>
-                  <StatusBadge status={asset.status} />
+                  <div className="flex items-center gap-2">
+                    <StatusBadge status={asset.status} />
+                    {currentUser?.role === "Admin" && (
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleEdit(asset)}
+                          data-testid={`button-edit-${asset.id}`}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => deleteMutation.mutate(asset.id)}
+                          data-testid={`button-delete-${asset.id}`}
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </Button>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">

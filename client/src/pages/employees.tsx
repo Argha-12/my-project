@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Mail, Briefcase, Upload, Download, AlertCircle } from "lucide-react";
+import { Plus, Pencil, Trash2, Mail, Briefcase, Upload, Download, AlertCircle } from "lucide-react";
 import { parseCSV, exportToCSV } from "@/lib/csvExport";
 import { canUserExport } from "@/lib/exportPermissions";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,7 @@ const departments = ["Sales", "Support", "HR", "Operations", "Engineering", "Mar
 
 export default function Employees() {
   const [open, setOpen] = useState(false);
+  const [editingEmployee, setEditingEmployee] = useState<Employee | null>(null);
   const [importResults, setImportResults] = useState<{ success: any[]; errors: any[] } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -66,13 +67,13 @@ export default function Employees() {
       designation: "",
       joiningDate: new Date(),
       department: "",
-      status: "Active" as const,
+      status: undefined,
       salary: "",
       address: "",
       city: "",
       state: "",
       country: "",
-      dateOfBirth: null,
+      dateOfBirth: undefined,
       emergencyContact: "",
       emergencyContactPhone: "",
       primaryManagerId: "",
@@ -94,6 +95,29 @@ export default function Employees() {
     },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) =>
+      apiRequest("PATCH", `/api/employees/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
+      toast({ title: "Success", description: "Employee updated successfully" });
+      setOpen(false);
+      setEditingEmployee(null);
+      form.reset();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update employee", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/employees/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/employees"] });
+      toast({ title: "Success", description: "Employee deleted" });
+    },
+  });
+
   const importMutation = useMutation({
     mutationFn: (data: { employees: any[] }) => apiRequest("POST", "/api/employees/import", data),
     onSuccess: (results: any) => {
@@ -109,8 +133,39 @@ export default function Employees() {
     },
   });
 
+  const handleEdit = (employee: Employee) => {
+    setEditingEmployee(employee);
+    form.reset({
+      employeeId: employee.employeeId || "",
+      name: employee.name || "",
+      email: employee.email || "",
+      phone: employee.phone || "",
+      role: employee.role || "",
+      designation: employee.designation || "",
+      joiningDate: employee.joiningDate ? new Date(employee.joiningDate) : new Date(),
+      department: employee.department || "",
+      status: employee.status,
+      salary: employee.salary || "",
+      address: employee.address || "",
+      city: employee.city || "",
+      state: employee.state || "",
+      country: employee.country || "",
+      dateOfBirth: employee.dateOfBirth ? new Date(employee.dateOfBirth) : undefined,
+      emergencyContact: employee.emergencyContact || "",
+      emergencyContactPhone: employee.emergencyContactPhone || "",
+      primaryManagerId: employee.primaryManagerId || "",
+      secondaryManagerId: employee.secondaryManagerId || "",
+      reportingHeadId: employee.reportingHeadId || "",
+    } as any);
+    setOpen(true);
+  };
+
   const onSubmit = (data: any) => {
-    createMutation.mutate(data);
+    if (editingEmployee) {
+      updateMutation.mutate({ id: editingEmployee.id, data });
+    } else {
+      createMutation.mutate(data);
+    }
   };
 
   const handleImport = () => {
@@ -234,7 +289,13 @@ export default function Employees() {
             <Upload className="h-4 w-4 mr-2" />
             Import CSV
           </Button>
-          <Dialog open={open} onOpenChange={setOpen}>
+          <Dialog open={open} onOpenChange={(open) => {
+            setOpen(open);
+            if (!open) {
+              setEditingEmployee(null);
+              form.reset();
+            }
+          }}>
             <DialogTrigger asChild>
               <Button className="gap-2" data-testid="button-add-employee">
                 <Plus className="h-4 w-4" />
@@ -243,7 +304,7 @@ export default function Employees() {
             </DialogTrigger>
             <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Add New Employee</DialogTitle>
+              <DialogTitle>{editingEmployee ? "Edit Employee" : "Add New Employee"}</DialogTitle>
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -465,8 +526,8 @@ export default function Employees() {
                   <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel">
                     Cancel
                   </Button>
-                  <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit-employee">
-                    {createMutation.isPending ? "Adding..." : "Add Employee"}
+                  <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-submit-employee">
+                    {(createMutation.isPending || updateMutation.isPending) ? "Saving..." : editingEmployee ? "Update" : "Add Employee"}
                   </Button>
                 </div>
               </form>
@@ -517,7 +578,29 @@ export default function Employees() {
                           </h3>
                           <p className="text-sm text-muted-foreground">{employee.designation}</p>
                         </div>
-                        <StatusBadge status={employee.status} />
+                        <div className="flex items-center gap-2">
+                          <StatusBadge status={employee.status} />
+                          {currentUser?.role === "Admin" && (
+                            <div className="flex gap-2">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleEdit(employee)}
+                                data-testid={`button-edit-${employee.id}`}
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => deleteMutation.mutate(employee.id)}
+                                data-testid={`button-delete-${employee.id}`}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          )}
+                        </div>
                       </div>
                       <div className="space-y-1">
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -60,10 +60,10 @@ export default function Tasks() {
     defaultValues: {
       title: "",
       description: "",
-      assignedTo: "",
+      assignedTo: undefined,
       dueDate: undefined,
-      status: "Pending" as const,
-      priority: "Medium" as const,
+      status: undefined,
+      priority: undefined,
       relatedLeadId: "",
       relatedTicketId: "",
     },
@@ -127,13 +127,13 @@ export default function Tasks() {
     form.reset({
       title: task.title,
       description: task.description || "",
-      assignedTo: task.assignedTo || "",
+      assignedTo: task.assignedTo || undefined,
       dueDate: task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : undefined,
       status: task.status,
       priority: task.priority,
       relatedLeadId: task.relatedLeadId || "",
       relatedTicketId: task.relatedTicketId || "",
-    });
+    } as any);
     setOpen(true);
   };
 
