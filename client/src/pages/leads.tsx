@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Download, UserPlus, Upload, FileDown, Trash2 } from "lucide-react";
+import { Plus, Download, UserPlus, Upload, FileDown, Trash2, Pencil } from "lucide-react";
 import { exportToCSV, downloadLeadsSample, parseCSV } from "@/lib/csvExport";
 import { canUserExport } from "@/lib/exportPermissions";
 import { Button } from "@/components/ui/button";
@@ -61,6 +61,7 @@ export default function Leads() {
   const [open, setOpen] = useState(false);
   const [assignDialogOpen, setAssignDialogOpen] = useState(false);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const { user } = useAuth();
@@ -101,6 +102,22 @@ export default function Leads() {
     },
     onError: (error: any) => {
       const message = error?.message || "Failed to create lead";
+      toast({ title: "Error", description: message, variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) => 
+      apiRequest("PATCH", `/api/leads/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/leads"] });
+      toast({ title: "Success", description: "Lead updated successfully" });
+      setOpen(false);
+      setEditingLead(null);
+      form.reset();
+    },
+    onError: (error: any) => {
+      const message = error?.message || "Failed to update lead";
       toast({ title: "Error", description: message, variant: "destructive" });
     },
   });
@@ -156,13 +173,34 @@ export default function Leads() {
     }
   };
 
+  const handleEdit = (lead: Lead) => {
+    setEditingLead(lead);
+    form.reset({
+      leadName: lead.leadName,
+      company: lead.company,
+      contactEmail: lead.contactEmail,
+      contactPhone: lead.contactPhone || "",
+      status: lead.status,
+      assignedTo: lead.assignedTo || "",
+      dealValue: lead.dealValue || "",
+      expectedClosure: lead.expectedClosure ? new Date(lead.expectedClosure).toISOString().split('T')[0] : undefined,
+      productService: lead.productService || "",
+    });
+    setOpen(true);
+  };
+
   const onSubmit = (data: any) => {
     const cleanedData = {
       ...data,
       assignedTo: data.assignedTo || null,
       contactPhone: data.contactPhone || null,
     };
-    createMutation.mutate(cleanedData);
+    
+    if (editingLead) {
+      updateMutation.mutate({ id: editingLead.id, data: cleanedData });
+    } else {
+      createMutation.mutate(cleanedData);
+    }
   };
 
   const leadsByStatus = leadStatuses.reduce((acc, status) => {
@@ -240,7 +278,13 @@ export default function Leads() {
               Export CSV
             </Button>
           )}
-          <Dialog open={open} onOpenChange={setOpen}>
+          <Dialog open={open} onOpenChange={(isOpen) => {
+            setOpen(isOpen);
+            if (!isOpen) {
+              setEditingLead(null);
+              form.reset();
+            }
+          }}>
             <DialogTrigger asChild>
               <Button className="gap-2" data-testid="button-add-lead">
                 <Plus className="h-4 w-4" />
@@ -249,7 +293,7 @@ export default function Leads() {
             </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Add New Lead</DialogTitle>
+              <DialogTitle>{editingLead ? "Edit Lead" : "Add New Lead"}</DialogTitle>
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -426,8 +470,8 @@ export default function Leads() {
                   <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel">
                     Cancel
                   </Button>
-                  <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit-lead">
-                    {createMutation.isPending ? "Creating..." : "Create Lead"}
+                  <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-submit-lead">
+                    {createMutation.isPending || updateMutation.isPending ? (editingLead ? "Updating..." : "Creating...") : (editingLead ? "Update Lead" : "Create Lead")}
                   </Button>
                 </div>
               </form>
@@ -511,16 +555,28 @@ export default function Leads() {
                             </Button>
                           )}
                           {user?.role === "Admin" && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="w-full gap-1 mt-2"
-                              onClick={() => handleDelete(lead.id, lead.leadName)}
-                              data-testid={`button-delete-${lead.id}`}
-                            >
-                              <Trash2 className="h-3 w-3 text-destructive" />
-                              Delete
-                            </Button>
+                            <div className="flex gap-2 mt-2">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="flex-1 gap-1"
+                                onClick={() => handleEdit(lead)}
+                                data-testid={`button-edit-${lead.id}`}
+                              >
+                                <Pencil className="h-3 w-3" />
+                                Edit
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="flex-1 gap-1"
+                                onClick={() => handleDelete(lead.id, lead.leadName)}
+                                data-testid={`button-delete-${lead.id}`}
+                              >
+                                <Trash2 className="h-3 w-3 text-destructive" />
+                                Delete
+                              </Button>
+                            </div>
                           )}
                         </CardContent>
                       </Card>
