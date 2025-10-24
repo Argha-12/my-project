@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, CheckCircle2, Trash2 } from "lucide-react";
+import { Plus, CheckCircle2, Trash2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
@@ -43,6 +43,7 @@ const statuses = ["Pending", "In Progress", "Completed"];
 
 export default function Tasks() {
   const [open, setOpen] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -81,6 +82,21 @@ export default function Tasks() {
     },
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) => 
+      apiRequest("PATCH", `/api/tasks/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/tasks"] });
+      toast({ title: "Success", description: "Task updated successfully" });
+      setOpen(false);
+      setEditingTask(null);
+      form.reset();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update task", variant: "destructive" });
+    },
+  });
+
   const updateStatusMutation = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) =>
       apiRequest("PATCH", `/api/tasks/${id}`, { status }),
@@ -106,6 +122,21 @@ export default function Tasks() {
     }
   };
 
+  const handleEdit = (task: Task) => {
+    setEditingTask(task);
+    form.reset({
+      title: task.title,
+      description: task.description || "",
+      assignedTo: task.assignedTo || "",
+      dueDate: task.dueDate ? new Date(task.dueDate).toISOString().split('T')[0] : undefined,
+      status: task.status,
+      priority: task.priority,
+      relatedLeadId: task.relatedLeadId || "",
+      relatedTicketId: task.relatedTicketId || "",
+    });
+    setOpen(true);
+  };
+
   const onSubmit = (data: any) => {
     const cleanedData = {
       ...data,
@@ -114,7 +145,12 @@ export default function Tasks() {
       relatedLeadId: data.relatedLeadId || null,
       relatedTicketId: data.relatedTicketId || null,
     };
-    createMutation.mutate(cleanedData);
+    
+    if (editingTask) {
+      updateMutation.mutate({ id: editingTask.id, data: cleanedData });
+    } else {
+      createMutation.mutate(cleanedData);
+    }
   };
 
   const toggleTaskStatus = (task: Task) => {
@@ -129,7 +165,13 @@ export default function Tasks() {
           <h1 className="text-3xl font-bold font-serif" data-testid="text-tasks-title">Tasks</h1>
           <p className="text-muted-foreground mt-2">Track and manage team tasks</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={(isOpen) => {
+          setOpen(isOpen);
+          if (!isOpen) {
+            setEditingTask(null);
+            form.reset();
+          }
+        }}>
           <DialogTrigger asChild>
             <Button className="gap-2" data-testid="button-add-task">
               <Plus className="h-4 w-4" />
@@ -138,7 +180,7 @@ export default function Tasks() {
           </DialogTrigger>
           <DialogContent className="max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Create New Task</DialogTitle>
+              <DialogTitle>{editingTask ? "Edit Task" : "Create New Task"}</DialogTitle>
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
@@ -271,8 +313,8 @@ export default function Tasks() {
                   <Button type="button" variant="outline" onClick={() => setOpen(false)} data-testid="button-cancel">
                     Cancel
                   </Button>
-                  <Button type="submit" disabled={createMutation.isPending} data-testid="button-submit-task">
-                    {createMutation.isPending ? "Creating..." : "Create Task"}
+                  <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending} data-testid="button-submit-task">
+                    {createMutation.isPending || updateMutation.isPending ? (editingTask ? "Updating..." : "Creating...") : (editingTask ? "Update Task" : "Create Task")}
                   </Button>
                 </div>
               </form>
@@ -330,14 +372,24 @@ export default function Tasks() {
                     </div>
                   </div>
                   {user?.role === "Admin" && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleDelete(task.id, task.title)}
-                      data-testid={`button-delete-${task.id}`}
-                    >
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleEdit(task)}
+                        data-testid={`button-edit-${task.id}`}
+                      >
+                        <Pencil className="h-3 w-3" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleDelete(task.id, task.title)}
+                        data-testid={`button-delete-${task.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
                   )}
                 </div>
               </CardContent>
