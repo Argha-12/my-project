@@ -183,14 +183,23 @@ export default function PurchaseOrders() {
     if (watchVendorId && vendors) {
       const selectedVendor = vendors.find(v => v.id === watchVendorId);
       if (selectedVendor) {
+        // Build full vendor address with city, state, country, pin
+        const fullAddress = [
+          selectedVendor.address,
+          selectedVendor.city,
+          selectedVendor.state,
+          selectedVendor.country,
+          selectedVendor.pin ? `PIN: ${selectedVendor.pin}` : ''
+        ].filter(Boolean).join(', ');
+        
         form.setValue("vendorName", selectedVendor.companyName);
-        form.setValue("vendorAddress", selectedVendor.address || "");
+        form.setValue("vendorAddress", fullAddress);
         form.setValue("vendorGstin", selectedVendor.gstin || "");
         form.setValue("vendorContact", selectedVendor.contactName || "");
         
         // If "Same as vendor address" is checked, also update delivery address
         if (sameAsVendorAddress) {
-          form.setValue("deliverTo", selectedVendor.address || "");
+          form.setValue("deliverTo", fullAddress);
         }
       }
     }
@@ -201,7 +210,16 @@ export default function PurchaseOrders() {
     if (sameAsVendorAddress && watchVendorId && vendors) {
       const selectedVendor = vendors.find(v => v.id === watchVendorId);
       if (selectedVendor) {
-        form.setValue("deliverTo", selectedVendor.address || "");
+        // Build full vendor address with city, state, country, pin
+        const fullAddress = [
+          selectedVendor.address,
+          selectedVendor.city,
+          selectedVendor.state,
+          selectedVendor.country,
+          selectedVendor.pin ? `PIN: ${selectedVendor.pin}` : ''
+        ].filter(Boolean).join(', ');
+        
+        form.setValue("deliverTo", fullAddress);
       }
     }
   }, [sameAsVendorAddress, watchVendorId, vendors, form]);
@@ -286,9 +304,17 @@ export default function PurchaseOrders() {
       amount: parseFloat(item.rate) * parseFloat(item.qty),
     }));
 
+    // Calculate totals
+    const subtotal = calculateSubtotal();
+    const taxAmount = calculateTax();
+    const total = calculateTotal();
+
     const payload = {
       ...values,
       poDate: new Date(values.poDate),
+      subtotal: subtotal.toString(),
+      taxAmount: taxAmount.toString(),
+      total: total.toString(),
       items: itemsData,
     };
 
@@ -339,8 +365,10 @@ export default function PurchaseOrders() {
   const handleEdit = async (po: PurchaseOrder) => {
     try {
       const items: PurchaseOrderItem[] = await apiRequest("GET", `/api/purchase-orders/${po.id}/items`);
+      // Ensure items is always an array
+      const itemsArray = Array.isArray(items) ? items : [];
       
-      setEditingPO({ ...po, items });
+      setEditingPO({ ...po, items: itemsArray });
       
       form.reset({
         poNumber: po.poNumber,
@@ -362,7 +390,7 @@ export default function PurchaseOrders() {
         status: po.status as any,
       });
 
-      setLineItems(items.map((item: PurchaseOrderItem) => ({
+      setLineItems(itemsArray.map((item: PurchaseOrderItem) => ({
         description: item.description,
         qty: String(item.qty),
         rate: String(item.rate),
@@ -371,6 +399,7 @@ export default function PurchaseOrders() {
       
       setOpen(true);
     } catch (error) {
+      console.error("Error loading PO for editing:", error);
       toast({ 
         title: "Error", 
         description: "Failed to load purchase order details", 
@@ -382,9 +411,12 @@ export default function PurchaseOrders() {
   const handleView = async (po: PurchaseOrder) => {
     try {
       const items: PurchaseOrderItem[] = await apiRequest("GET", `/api/purchase-orders/${po.id}/items`);
-      setViewingPO({ ...po, items });
+      // Ensure items is always an array
+      const itemsArray = Array.isArray(items) ? items : [];
+      setViewingPO({ ...po, items: itemsArray });
       setViewOpen(true);
     } catch (error) {
+      console.error("Error loading PO items:", error);
       toast({ 
         title: "Error", 
         description: "Failed to load purchase order details", 
