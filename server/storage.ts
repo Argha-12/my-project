@@ -1,6 +1,6 @@
 // Referenced from blueprint:javascript_database integration
 import { 
-  users, leads, tickets, tasks, expenses, employees, leaveRequests, attendance, customers, products, vendors, itAssets,
+  users, leads, tickets, tasks, expenses, employees, leaveRequests, attendance, customers, products, vendors, itAssets, proposals, proposalLineItems,
   type User, type InsertUser,
   type Lead, type InsertLead,
   type Ticket, type InsertTicket,
@@ -12,10 +12,12 @@ import {
   type Customer, type InsertCustomer,
   type Product, type InsertProduct,
   type Vendor, type InsertVendor,
-  type ITAsset, type InsertITAsset
+  type ITAsset, type InsertITAsset,
+  type Proposal, type InsertProposal,
+  type ProposalLineItem, type InsertProposalLineItem
 } from "@shared/schema";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
   // Users
@@ -103,6 +105,16 @@ export interface IStorage {
   createITAsset(asset: InsertITAsset): Promise<ITAsset>;
   updateITAsset(id: string, asset: Partial<InsertITAsset>): Promise<ITAsset | undefined>;
   deleteITAsset(id: string): Promise<void>;
+
+  // Proposals
+  getAllProposals(): Promise<Proposal[]>;
+  getProposal(id: string): Promise<Proposal | undefined>;
+  createProposal(proposal: InsertProposal): Promise<Proposal>;
+  updateProposal(id: string, proposal: Partial<InsertProposal>): Promise<Proposal | undefined>;
+  deleteProposal(id: string): Promise<void>;
+  getProposalLineItems(proposalId: string): Promise<ProposalLineItem[]>;
+  createProposalLineItems(proposalId: string, items: any[]): Promise<void>;
+  deleteProposalLineItems(proposalId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -486,6 +498,54 @@ export class DatabaseStorage implements IStorage {
 
   async deleteITAsset(id: string): Promise<void> {
     await db.delete(itAssets).where(eq(itAssets.id, id));
+  }
+
+  // Proposal methods
+  async getAllProposals(): Promise<Proposal[]> {
+    return await db.select().from(proposals).orderBy(desc(proposals.createdAt));
+  }
+
+  async getProposal(id: string): Promise<Proposal | undefined> {
+    const [proposal] = await db.select().from(proposals).where(eq(proposals.id, id));
+    return proposal || undefined;
+  }
+
+  async createProposal(insertProposal: InsertProposal): Promise<Proposal> {
+    const [proposal] = await db.insert(proposals).values(insertProposal).returning();
+    return proposal;
+  }
+
+  async updateProposal(id: string, updateData: Partial<InsertProposal>): Promise<Proposal | undefined> {
+    const [proposal] = await db
+      .update(proposals)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(eq(proposals.id, id))
+      .returning();
+    return proposal || undefined;
+  }
+
+  async deleteProposal(id: string): Promise<void> {
+    await db.delete(proposals).where(eq(proposals.id, id));
+  }
+
+  // Proposal Line Items methods
+  async getProposalLineItems(proposalId: string): Promise<ProposalLineItem[]> {
+    return await db
+      .select()
+      .from(proposalLineItems)
+      .where(eq(proposalLineItems.proposalId, proposalId));
+  }
+
+  async createProposalLineItems(proposalId: string, items: any[]): Promise<void> {
+    const itemsWithProposalId = items.map(item => ({
+      ...item,
+      proposalId,
+    }));
+    await db.insert(proposalLineItems).values(itemsWithProposalId);
+  }
+
+  async deleteProposalLineItems(proposalId: string): Promise<void> {
+    await db.delete(proposalLineItems).where(eq(proposalLineItems.proposalId, proposalId));
   }
 }
 

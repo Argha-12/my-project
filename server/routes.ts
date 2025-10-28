@@ -12,7 +12,9 @@ import {
   insertCustomerSchema,
   insertProductSchema,
   insertVendorSchema,
-  insertITAssetSchema
+  insertITAssetSchema,
+  insertProposalSchema,
+  insertProposalLineItemSchema
 } from "@shared/schema";
 import { 
   generateToken, 
@@ -1224,6 +1226,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete IT asset" });
+    }
+  });
+
+  // Proposal routes
+  app.get("/api/proposals", authMiddleware, async (_req, res) => {
+    try {
+      const proposals = await storage.getAllProposals();
+      res.json(proposals);
+    } catch (error) {
+      console.error("Error fetching proposals:", error);
+      res.status(500).json({ error: "Failed to fetch proposals" });
+    }
+  });
+
+  app.get("/api/proposals/:id", authMiddleware, async (req, res) => {
+    try {
+      const proposal = await storage.getProposal(req.params.id);
+      if (!proposal) {
+        return res.status(404).json({ error: "Proposal not found" });
+      }
+      res.json(proposal);
+    } catch (error) {
+      console.error("Error fetching proposal:", error);
+      res.status(500).json({ error: "Failed to fetch proposal" });
+    }
+  });
+
+  app.get("/api/proposals/:id/line-items", authMiddleware, async (req, res) => {
+    try {
+      const lineItems = await storage.getProposalLineItems(req.params.id);
+      res.json(lineItems);
+    } catch (error) {
+      console.error("Error fetching proposal line items:", error);
+      res.status(500).json({ error: "Failed to fetch proposal line items" });
+    }
+  });
+
+  app.post("/api/proposals", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const proposalData = insertProposalSchema.parse(req.body);
+      const lineItems = req.body.lineItems || [];
+
+      const proposal = await storage.createProposal({
+        ...proposalData,
+        preparedBy: req.user?.id,
+      });
+
+      if (lineItems.length > 0) {
+        await storage.createProposalLineItems(proposal.id, lineItems);
+      }
+
+      res.status(201).json(proposal);
+    } catch (error) {
+      console.error("Error creating proposal:", error);
+      res.status(400).json({ error: "Failed to create proposal" });
+    }
+  });
+
+  app.patch("/api/proposals/:id", authMiddleware, async (req, res) => {
+    try {
+      const proposalData = insertProposalSchema.partial().parse(req.body);
+      const lineItems = req.body.lineItems;
+
+      const proposal = await storage.updateProposal(req.params.id, proposalData);
+
+      if (lineItems) {
+        await storage.deleteProposalLineItems(req.params.id);
+        if (lineItems.length > 0) {
+          await storage.createProposalLineItems(req.params.id, lineItems);
+        }
+      }
+
+      res.json(proposal);
+    } catch (error) {
+      console.error("Error updating proposal:", error);
+      res.status(400).json({ error: "Failed to update proposal" });
+    }
+  });
+
+  app.delete("/api/proposals/:id", adminMiddleware, async (req, res) => {
+    try {
+      await storage.deleteProposal(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting proposal:", error);
+      res.status(500).json({ error: "Failed to delete proposal" });
     }
   });
 
