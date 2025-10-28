@@ -951,11 +951,11 @@ export default function PurchaseOrders() {
                     ))}
                   </div>
 
-                  <div className="flex justify-end space-y-2">
-                    <div className="w-80 space-y-2">
-                      <div className="flex justify-between text-sm">
-                        <span>Subtotal:</span>
-                        <span data-testid="text-subtotal">₹{calculateSubtotal().toFixed(2)}</span>
+                  <div className="flex justify-end">
+                    <div className="min-w-80 max-w-md w-full space-y-2">
+                      <div className="flex justify-between gap-4 text-sm">
+                        <span className="whitespace-nowrap">Subtotal:</span>
+                        <span className="font-medium text-right" data-testid="text-subtotal">₹{calculateSubtotal().toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
 
                       <div className="grid grid-cols-2 gap-2">
@@ -999,26 +999,26 @@ export default function PurchaseOrders() {
 
                       {form.watch("taxType") === "CGST-SGST" ? (
                         <>
-                          <div className="flex justify-between text-sm">
-                            <span>CGST ({(parseFloat(form.watch("taxRate")) / 2).toFixed(1)}%):</span>
-                            <span data-testid="text-cgst">₹{(calculateTax() / 2).toFixed(2)}</span>
+                          <div className="flex justify-between gap-4 text-sm">
+                            <span className="whitespace-nowrap">CGST ({(parseFloat(form.watch("taxRate")) / 2).toFixed(1)}%):</span>
+                            <span className="font-medium text-right" data-testid="text-cgst">₹{(calculateTax() / 2).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           </div>
-                          <div className="flex justify-between text-sm">
-                            <span>SGST ({(parseFloat(form.watch("taxRate")) / 2).toFixed(1)}%):</span>
-                            <span data-testid="text-sgst">₹{(calculateTax() / 2).toFixed(2)}</span>
+                          <div className="flex justify-between gap-4 text-sm">
+                            <span className="whitespace-nowrap">SGST ({(parseFloat(form.watch("taxRate")) / 2).toFixed(1)}%):</span>
+                            <span className="font-medium text-right" data-testid="text-sgst">₹{(calculateTax() / 2).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           </div>
                         </>
                       ) : (
-                        <div className="flex justify-between text-sm">
-                          <span>IGST ({parseFloat(form.watch("taxRate")).toFixed(1)}%):</span>
-                          <span data-testid="text-igst">₹{calculateTax().toFixed(2)}</span>
+                        <div className="flex justify-between gap-4 text-sm">
+                          <span className="whitespace-nowrap">IGST ({parseFloat(form.watch("taxRate")).toFixed(1)}%):</span>
+                          <span className="font-medium text-right" data-testid="text-igst">₹{calculateTax().toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                         </div>
                       )}
 
                       <Separator />
-                      <div className="flex justify-between font-bold">
-                        <span>Total:</span>
-                        <span data-testid="text-total">₹{calculateTotal().toFixed(2)}</span>
+                      <div className="flex justify-between gap-4 font-bold text-base">
+                        <span className="whitespace-nowrap">Total:</span>
+                        <span className="text-right" data-testid="text-total">₹{calculateTotal().toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     </div>
                   </div>
@@ -1344,26 +1344,29 @@ export default function PurchaseOrders() {
                     </tbody>
                     <tfoot className="border-t bg-muted/50">
                       <tr>
-                        <td colSpan={3} className="px-4 py-2 text-sm font-semibold text-right">
+                        <td colSpan={2} className="px-4 py-2"></td>
+                        <td className="pl-4 pr-8 py-2 text-sm font-semibold text-right whitespace-nowrap">
                           Subtotal:
                         </td>
-                        <td className="px-4 py-2 text-sm text-right font-semibold">
+                        <td className="pr-4 py-2 text-sm text-right font-semibold whitespace-nowrap">
                           ₹{Number(viewingPO.subtotal).toLocaleString("en-IN")}
                         </td>
                       </tr>
                       <tr>
-                        <td colSpan={3} className="px-4 py-2 text-sm font-semibold text-right">
+                        <td colSpan={2} className="px-4 py-2"></td>
+                        <td className="pl-4 pr-8 py-2 text-sm font-semibold text-right whitespace-nowrap">
                           {viewingPO.taxType} ({viewingPO.taxRate}%):
                         </td>
-                        <td className="px-4 py-2 text-sm text-right font-semibold">
+                        <td className="pr-4 py-2 text-sm text-right font-semibold whitespace-nowrap">
                           ₹{Number(viewingPO.taxAmount).toLocaleString("en-IN")}
                         </td>
                       </tr>
                       <tr className="border-t">
-                        <td colSpan={3} className="px-4 py-3 text-base font-bold text-right">
+                        <td colSpan={2} className="px-4 py-3"></td>
+                        <td className="pl-4 pr-8 py-3 text-base font-bold text-right whitespace-nowrap">
                           Total:
                         </td>
-                        <td className="px-4 py-3 text-base text-right font-bold">
+                        <td className="pr-4 py-3 text-base text-right font-bold whitespace-nowrap">
                           ₹{Number(viewingPO.total).toLocaleString("en-IN")}
                         </td>
                       </tr>
