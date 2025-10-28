@@ -14,7 +14,8 @@ import {
   insertVendorSchema,
   insertITAssetSchema,
   insertProposalSchema,
-  insertProposalLineItemSchema
+  insertProposalLineItemSchema,
+  insertPurchaseOrderSchema
 } from "@shared/schema";
 import { 
   generateToken, 
@@ -1312,6 +1313,90 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting proposal:", error);
       res.status(500).json({ error: "Failed to delete proposal" });
+    }
+  });
+
+  // Purchase Order routes
+  app.get("/api/purchase-orders", authMiddleware, async (_req, res) => {
+    try {
+      const pos = await storage.getAllPurchaseOrders();
+      res.json(pos);
+    } catch (error) {
+      console.error("Error fetching purchase orders:", error);
+      res.status(500).json({ error: "Failed to fetch purchase orders" });
+    }
+  });
+
+  app.get("/api/purchase-orders/:id", authMiddleware, async (req, res) => {
+    try {
+      const po = await storage.getPurchaseOrder(req.params.id);
+      if (!po) {
+        return res.status(404).json({ error: "Purchase order not found" });
+      }
+      res.json(po);
+    } catch (error) {
+      console.error("Error fetching purchase order:", error);
+      res.status(500).json({ error: "Failed to fetch purchase order" });
+    }
+  });
+
+  app.get("/api/purchase-orders/:id/items", authMiddleware, async (req, res) => {
+    try {
+      const items = await storage.getPurchaseOrderItems(req.params.id);
+      res.json(items);
+    } catch (error) {
+      console.error("Error fetching purchase order items:", error);
+      res.status(500).json({ error: "Failed to fetch purchase order items" });
+    }
+  });
+
+  app.post("/api/purchase-orders", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const poData = insertPurchaseOrderSchema.parse(req.body);
+      const items = req.body.items || [];
+
+      const po = await storage.createPurchaseOrder({
+        ...poData,
+        createdBy: req.user?.id,
+      });
+
+      if (items.length > 0) {
+        await storage.createPurchaseOrderItems(po.id, items);
+      }
+
+      res.status(201).json(po);
+    } catch (error) {
+      console.error("Error creating purchase order:", error);
+      res.status(400).json({ error: "Failed to create purchase order" });
+    }
+  });
+
+  app.put("/api/purchase-orders/:id", authMiddleware, async (req, res) => {
+    try {
+      const { items, ...poData } = req.body;
+      const po = await storage.updatePurchaseOrder(req.params.id, poData);
+
+      if (items) {
+        await storage.deletePurchaseOrderItems(req.params.id);
+        if (items.length > 0) {
+          await storage.createPurchaseOrderItems(req.params.id, items);
+        }
+      }
+
+      res.json(po);
+    } catch (error) {
+      console.error("Error updating purchase order:", error);
+      res.status(400).json({ error: "Failed to update purchase order" });
+    }
+  });
+
+  app.delete("/api/purchase-orders/:id", adminMiddleware, async (req, res) => {
+    try {
+      await storage.deletePurchaseOrder(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting purchase order:", error);
+      res.status(500).json({ error: "Failed to delete purchase order" });
     }
   });
 
