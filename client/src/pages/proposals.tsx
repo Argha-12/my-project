@@ -272,20 +272,19 @@ export default function Proposals() {
 
   const handleView = async (proposal: Proposal) => {
     try {
-      const lineItemsResponse = await fetch(`/api/proposals/${proposal.id}/line-items`, {
-        credentials: "include",
+      // Fetch line items using queryClient for proper authentication
+      const items = await queryClient.fetchQuery({
+        queryKey: ["/api/proposals", proposal.id, "line-items"],
+        queryFn: async () => {
+          const response = await fetch(`/api/proposals/${proposal.id}/line-items`, {
+            credentials: "include",
+          });
+          if (!response.ok) {
+            throw new Error("Failed to fetch line items");
+          }
+          return response.json();
+        },
       });
-      
-      if (!lineItemsResponse.ok) {
-        toast({ 
-          title: "Error", 
-          description: "Failed to load proposal line items", 
-          variant: "destructive" 
-        });
-        return;
-      }
-      
-      const items = await lineItemsResponse.json();
       
       if (!Array.isArray(items)) {
         toast({ 
