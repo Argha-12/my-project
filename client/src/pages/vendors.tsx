@@ -134,6 +134,7 @@ export default function Vendors() {
     form.reset({
       registrationType: customer.registrationType as any,
       companyName: customer.companyName,
+      shortName: customer.shortName,
       businessEntityType: customer.businessEntityType as any,
       address: customer.address,
       city: customer.city,
@@ -379,19 +380,39 @@ export default function Vendors() {
                         />
                       </div>
 
-                      <FormField
-                        control={form.control}
-                        name="companyName"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Company Name *</FormLabel>
-                            <FormControl>
-                              <Input {...field} placeholder="ABC Enterprises Pvt Ltd" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="companyName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Company Name *</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="ABC Enterprises Pvt Ltd" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="shortName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Short Name * (for PO numbering)</FormLabel>
+                              <FormControl>
+                                <Input 
+                                  {...field} 
+                                  placeholder="ACME" 
+                                  maxLength={10}
+                                  onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                                />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField

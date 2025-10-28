@@ -159,6 +159,7 @@ export default function PurchaseOrders() {
     resolver: zodResolver(vendorFormSchema),
     defaultValues: {
       companyName: "",
+      shortName: "",
       address: "",
       contactName: "",
       contactNumber: "",
@@ -1432,19 +1433,40 @@ export default function PurchaseOrders() {
           </DialogHeader>
           <Form {...vendorForm}>
             <form onSubmit={vendorForm.handleSubmit((data) => createVendorMutation.mutate(data))} className="space-y-4">
-              <FormField
-                control={vendorForm.control}
-                name="companyName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Company Name *</FormLabel>
-                    <FormControl>
-                      <Input {...field} placeholder="XYZ Vendors Pvt Ltd" data-testid="input-vendor-company-name" />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={vendorForm.control}
+                  name="companyName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Company Name *</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="XYZ Vendors Pvt Ltd" data-testid="input-vendor-company-name" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={vendorForm.control}
+                  name="shortName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Short Name *</FormLabel>
+                      <FormControl>
+                        <Input 
+                          {...field} 
+                          placeholder="ACME" 
+                          maxLength={10}
+                          onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                          data-testid="input-vendor-short-name" 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
               <FormField
                 control={vendorForm.control}
                 name="address"
