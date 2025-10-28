@@ -12,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { type Proposal, type ProposalLineItem } from "@shared/schema";
+import { type Proposal, type ProposalLineItem, type Customer } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
@@ -23,6 +23,7 @@ import { format } from "date-fns";
 const proposalFormSchema = z.object({
   proposalNo: z.string(),
   proposalDate: z.string(),
+  customerId: z.string().optional(),
   clientName: z.string().min(1, "Client name is required"),
   clientAddress: z.string().optional(),
   contactPerson: z.string().optional(),
@@ -36,6 +37,15 @@ const proposalFormSchema = z.object({
   validity: z.string().default("10 days from the date of proposal"),
   remarks: z.string().optional(),
   status: z.enum(["Draft", "Submitted", "Sent", "Accepted", "Rejected", "Revised"]).default("Draft"),
+});
+
+const quickCustomerSchema = z.object({
+  companyName: z.string().min(1, "Company name is required"),
+  address: z.string().min(1, "Address is required"),
+  contactName: z.string().min(1, "Contact person name is required"),
+  contactNumber: z.string().min(1, "Mobile number is required"),
+  email: z.string().email("Invalid email address"),
+  designation: z.string().min(1, "Designation is required"),
 });
 
 type LineItem = {
@@ -88,6 +98,7 @@ function numberToWords(num: number): string {
 export default function Proposals() {
   const [open, setOpen] = useState(false);
   const [viewOpen, setViewOpen] = useState(false);
+  const [customerCreateOpen, setCustomerCreateOpen] = useState(false);
   const [editingProposal, setEditingProposal] = useState<(Proposal & { lineItems?: ProposalLineItem[] }) | null>(null);
   const [viewingProposal, setViewingProposal] = useState<(Proposal & { lineItems?: ProposalLineItem[] }) | null>(null);
   const [lineItems, setLineItems] = useState<LineItem[]>([{ partNo: "", item: "", unitPrice: "", qty: "", total: 0 }]);
@@ -98,6 +109,10 @@ export default function Proposals() {
 
   const { data: proposals, isLoading } = useQuery<Proposal[]>({
     queryKey: ["/api/proposals"],
+  });
+
+  const { data: customers } = useQuery<Customer[]>({
+    queryKey: ["/api/customers"],
   });
 
   // Filter proposals based on search term and status
@@ -114,6 +129,7 @@ export default function Proposals() {
     defaultValues: {
       proposalNo: "",
       proposalDate: new Date().toISOString().slice(0, 10),
+      customerId: "",
       clientName: "",
       clientAddress: "",
       contactPerson: "",
@@ -130,8 +146,35 @@ export default function Proposals() {
     },
   });
 
+  const customerForm = useForm({
+    resolver: zodResolver(quickCustomerSchema),
+    defaultValues: {
+      companyName: "",
+      address: "",
+      contactName: "",
+      contactNumber: "",
+      email: "",
+      designation: "",
+    },
+  });
+
   const watchClientName = form.watch("clientName");
   const watchProposalDate = form.watch("proposalDate");
+  const watchCustomerId = form.watch("customerId");
+
+  // Auto-populate customer details when customer is selected
+  useEffect(() => {
+    if (watchCustomerId && customers) {
+      const selectedCustomer = customers.find(c => c.id === watchCustomerId);
+      if (selectedCustomer) {
+        form.setValue("clientName", selectedCustomer.companyName);
+        form.setValue("clientAddress", selectedCustomer.address || "");
+        form.setValue("contactPerson", selectedCustomer.contactName || "");
+        form.setValue("contactEmail", selectedCustomer.email || "");
+        form.setValue("contactPhone", selectedCustomer.contactNumber || "");
+      }
+    }
+  }, [watchCustomerId, customers, form]);
 
   // Auto-generate proposal number when client name or date changes
   useEffect(() => {
@@ -176,6 +219,21 @@ export default function Proposals() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to delete proposal", variant: "destructive" });
+    },
+  });
+
+  const createCustomerMutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/customers", data),
+    onSuccess: (newCustomer: Customer) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
+      toast({ title: "Success", description: "Customer created successfully" });
+      // Auto-select the newly created customer
+      form.setValue("customerId", newCustomer.id);
+      customerForm.reset();
+      setCustomerCreateOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create customer", variant: "destructive" });
     },
   });
 
@@ -633,13 +691,36 @@ export default function Proposals() {
 
                 <FormField
                   control={form.control}
-                  name="clientName"
+                  name="customerId"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Client Name *</FormLabel>
-                      <FormControl>
-                        <Input {...field} placeholder="ABC Corporation" />
-                      </FormControl>
+                      <FormLabel>Customer *</FormLabel>
+                      <Select 
+                        onValueChange={(value) => {
+                          if (value === "new") {
+                            setCustomerCreateOpen(true);
+                          } else {
+                            field.onChange(value);
+                          }
+                        }} 
+                        value={field.value}
+                      >
+                        <FormControl>
+                          <SelectTrigger data-testid="select-customer">
+                            <SelectValue placeholder="Select customer or create new" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="new" className="text-primary font-semibold">
+                            + Create New Customer
+                          </SelectItem>
+                          {customers?.map((customer) => (
+                            <SelectItem key={customer.id} value={customer.id} data-testid={`select-customer-${customer.id}`}>
+                              {customer.companyName}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -1214,6 +1295,121 @@ export default function Proposals() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Quick Customer Creation Dialog */}
+      <Dialog open={customerCreateOpen} onOpenChange={setCustomerCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create New Customer</DialogTitle>
+          </DialogHeader>
+          <Form {...customerForm}>
+            <form onSubmit={customerForm.handleSubmit((data) => createCustomerMutation.mutate(data))} className="space-y-4">
+              <FormField
+                control={customerForm.control}
+                name="companyName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Company Name *</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="ABC Corporation" data-testid="input-company-name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={customerForm.control}
+                name="address"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Address *</FormLabel>
+                    <FormControl>
+                      <Textarea {...field} rows={2} data-testid="input-address" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={customerForm.control}
+                  name="contactName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Contact Person *</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="John Doe" data-testid="input-contact-name" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={customerForm.control}
+                  name="designation"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Designation *</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="Manager" data-testid="input-designation" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={customerForm.control}
+                  name="contactNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Mobile Number *</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="+91 98765 43210" data-testid="input-contact-number" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={customerForm.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email *</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="email" placeholder="contact@company.com" data-testid="input-email" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-4">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => {
+                    customerForm.reset();
+                    setCustomerCreateOpen(false);
+                  }}
+                  data-testid="button-cancel-customer"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={createCustomerMutation.isPending}
+                  data-testid="button-create-customer"
+                >
+                  {createCustomerMutation.isPending ? "Creating..." : "Create Customer"}
+                </Button>
+              </div>
+            </form>
+          </Form>
         </DialogContent>
       </Dialog>
     </div>
