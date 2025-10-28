@@ -61,11 +61,22 @@ export default function Proposals() {
   const [editingProposal, setEditingProposal] = useState<(Proposal & { lineItems?: ProposalLineItem[] }) | null>(null);
   const [viewingProposal, setViewingProposal] = useState<(Proposal & { lineItems?: ProposalLineItem[] }) | null>(null);
   const [lineItems, setLineItems] = useState<LineItem[]>([{ partNo: "", item: "", unitPrice: "", qty: "", total: 0 }]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("All");
   const { toast } = useToast();
   const { user } = useAuth();
 
   const { data: proposals, isLoading } = useQuery<Proposal[]>({
     queryKey: ["/api/proposals"],
+  });
+
+  // Filter proposals based on search term and status
+  const filteredProposals = proposals?.filter((proposal) => {
+    const matchesSearch = proposal.clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          proposal.proposalNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          proposal.subject.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === "All" || proposal.status === statusFilter;
+    return matchesSearch && matchesStatus;
   });
 
   const form = useForm({
@@ -870,6 +881,36 @@ export default function Proposals() {
         </Dialog>
       </div>
 
+      {/* Filters Section */}
+      <Card className="p-4">
+        <div className="flex flex-col md:flex-row gap-4">
+          <div className="flex-1">
+            <Input
+              placeholder="Search by client name, proposal no, or subject..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              data-testid="input-search-proposals"
+            />
+          </div>
+          <div className="w-full md:w-48">
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger data-testid="select-status-filter">
+                <SelectValue placeholder="Filter by status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Status</SelectItem>
+                <SelectItem value="Draft">Draft</SelectItem>
+                <SelectItem value="Submitted">Submitted</SelectItem>
+                <SelectItem value="Sent">Sent</SelectItem>
+                <SelectItem value="Accepted">Accepted</SelectItem>
+                <SelectItem value="Rejected">Rejected</SelectItem>
+                <SelectItem value="Revised">Revised</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </Card>
+
       {isLoading ? (
         <div className="text-center py-12 text-muted-foreground">Loading proposals...</div>
       ) : proposals?.length === 0 ? (
@@ -880,9 +921,17 @@ export default function Proposals() {
             <p className="text-sm mt-2">Click "New Proposal" to create your first proposal</p>
           </CardContent>
         </Card>
+      ) : filteredProposals?.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            <FileText className="w-16 h-16 mx-auto mb-4 opacity-20" />
+            <p>No proposals match your filters</p>
+            <p className="text-sm mt-2">Try adjusting your search or filter criteria</p>
+          </CardContent>
+        </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {proposals?.map((proposal) => (
+          {filteredProposals?.map((proposal) => (
             <Card key={proposal.id} className="hover-elevate" data-testid={`proposal-card-${proposal.id}`}>
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-2">

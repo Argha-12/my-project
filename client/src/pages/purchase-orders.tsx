@@ -58,6 +58,8 @@ export default function PurchaseOrders() {
   const [editingPO, setEditingPO] = useState<(PurchaseOrder & { items?: PurchaseOrderItem[] }) | null>(null);
   const [viewingPO, setViewingPO] = useState<(PurchaseOrder & { items?: PurchaseOrderItem[] }) | null>(null);
   const [lineItems, setLineItems] = useState<LineItem[]>([{ description: "", qty: "", rate: "", amount: 0 }]);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>("All");
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -67,6 +69,15 @@ export default function PurchaseOrders() {
 
   const { data: vendors } = useQuery<Vendor[]>({
     queryKey: ["/api/vendors"],
+  });
+
+  // Filter purchase orders based on search term and status
+  const filteredPurchaseOrders = purchaseOrders?.filter((po) => {
+    const matchesSearch = po.vendorName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          po.poNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                          (po.projectName?.toLowerCase() || "").includes(searchTerm.toLowerCase());
+    const matchesStatus = statusFilter === "All" || po.status === statusFilter;
+    return matchesSearch && matchesStatus;
   });
 
   const form = useForm({
@@ -894,6 +905,33 @@ export default function PurchaseOrders() {
         </Dialog>
       </div>
 
+      {/* Filters Section */}
+      <Card className="p-4">
+        <div className="flex flex-col md:flex-row gap-4">
+          <div className="flex-1">
+            <Input
+              placeholder="Search by vendor name, PO number, or project..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              data-testid="input-search-pos"
+            />
+          </div>
+          <div className="w-full md:w-48">
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger data-testid="select-status-filter">
+                <SelectValue placeholder="Filter by status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="All">All Status</SelectItem>
+                <SelectItem value="Draft">Draft</SelectItem>
+                <SelectItem value="Issued">Issued</SelectItem>
+                <SelectItem value="Cancelled">Cancelled</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </Card>
+
       <div className="grid gap-4">
         {!purchaseOrders || purchaseOrders.length === 0 ? (
           <Card>
@@ -905,8 +943,18 @@ export default function PurchaseOrders() {
               </p>
             </CardContent>
           </Card>
+        ) : filteredPurchaseOrders?.length === 0 ? (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <FileText className="h-12 w-12 text-muted-foreground mb-4" />
+              <p className="text-lg font-semibold mb-2">No Purchase Orders Match Your Filters</p>
+              <p className="text-sm text-muted-foreground">
+                Try adjusting your search or filter criteria
+              </p>
+            </CardContent>
+          </Card>
         ) : (
-          purchaseOrders.map((po) => {
+          filteredPurchaseOrders?.map((po) => {
             const vendor = vendors?.find(v => v.id === po.vendorId);
             
             return (
