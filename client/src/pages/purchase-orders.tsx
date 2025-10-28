@@ -1,0 +1,918 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Badge } from "@/components/ui/badge";
+import { Separator } from "@/components/ui/separator";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { type PurchaseOrder, type PurchaseOrderItem, type Vendor } from "@shared/schema";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/lib/auth";
+import { Plus, FileText, Pencil, Trash2, Download, Building2, Calendar, User, DollarSign, X } from "lucide-react";
+import { z } from "zod";
+import { format } from "date-fns";
+
+const poFormSchema = z.object({
+  poNumber: z.string(),
+  poDate: z.string(),
+  vendorId: z.string().min(1, "Vendor is required"),
+  deliveryAddress: z.string().min(1, "Delivery address is required"),
+  expectedDeliveryDate: z.string().optional(),
+  paymentTerms: z.string().default("Net 30"),
+  shippingMethod: z.string().optional(),
+  remarks: z.string().optional(),
+  gstType: z.enum(["CGST_SGST", "IGST"]).default("CGST_SGST"),
+  gstRate: z.string().default("18"),
+  status: z.enum(["Draft", "Issued", "Cancelled"]).default("Draft"),
+});
+
+type LineItem = {
+  description: string;
+  quantity: string;
+  unitPrice: string;
+  total: number;
+};
+
+const statusColors = {
+  Draft: "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200",
+  Issued: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
+  Cancelled: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
+};
+
+export default function PurchaseOrders() {
+  const [open, setOpen] = useState(false);
+  const [editingPO, setEditingPO] = useState<(PurchaseOrder & { items?: PurchaseOrderItem[] }) | null>(null);
+  const [lineItems, setLineItems] = useState<LineItem[]>([{ description: "", quantity: "", unitPrice: "", total: 0 }]);
+  const { toast } = useToast();
+  const { user } = useAuth();
+
+  const { data: purchaseOrders, isLoading } = useQuery<PurchaseOrder[]>({
+    queryKey: ["/api/purchase-orders"],
+  });
+
+  const { data: vendors } = useQuery<Vendor[]>({
+    queryKey: ["/api/vendors"],
+  });
+
+  const form = useForm({
+    resolver: zodResolver(poFormSchema),
+    defaultValues: {
+      poNumber: "",
+      poDate: new Date().toISOString().slice(0, 10),
+      vendorId: "",
+      deliveryAddress: "",
+      expectedDeliveryDate: "",
+      paymentTerms: "Net 30",
+      shippingMethod: "",
+      remarks: "",
+      gstType: "CGST_SGST" as const,
+      gstRate: "18",
+      status: "Draft" as const,
+    },
+  });
+
+  const watchPoDate = form.watch("poDate");
+
+  // Auto-generate PO number when date changes
+  useEffect(() => {
+    if (!editingPO && watchPoDate) {
+      const date = new Date(watchPoDate);
+      const yearMonth = `${String(date.getFullYear()).slice(-2)}${String(date.getMonth() + 1).padStart(2, '0')}`;
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      form.setValue("poNumber", `PO-${yearMonth}-${rand}`);
+    }
+  }, [watchPoDate, editingPO, form]);
+
+  const createMutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/purchase-orders", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/purchase-orders"] });
+      toast({ title: "Success", description: "Purchase Order created successfully" });
+      handleCloseDialog();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create Purchase Order", variant: "destructive" });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) =>
+      apiRequest("PATCH", `/api/purchase-orders/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/purchase-orders"] });
+      toast({ title: "Success", description: "Purchase Order updated successfully" });
+      handleCloseDialog();
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to update Purchase Order", variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/purchase-orders/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/purchase-orders"] });
+      toast({ title: "Success", description: "Purchase Order deleted successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete Purchase Order", variant: "destructive" });
+    },
+  });
+
+  const onSubmit = (values: z.infer<typeof poFormSchema>) => {
+    const validItems = lineItems.filter(item => item.description.trim() && item.quantity && item.unitPrice);
+    
+    if (validItems.length === 0) {
+      toast({ 
+        title: "Error", 
+        description: "Please add at least one line item", 
+        variant: "destructive" 
+      });
+      return;
+    }
+
+    const itemsData = validItems.map(item => ({
+      description: item.description,
+      quantity: parseFloat(item.quantity),
+      unitPrice: parseFloat(item.unitPrice),
+      total: parseFloat(item.unitPrice) * parseFloat(item.quantity),
+    }));
+
+    const payload = {
+      ...values,
+      poDate: new Date(values.poDate),
+      expectedDeliveryDate: values.expectedDeliveryDate ? new Date(values.expectedDeliveryDate) : null,
+      gstRate: parseFloat(values.gstRate),
+      items: itemsData,
+    };
+
+    if (editingPO) {
+      updateMutation.mutate({ id: editingPO.id, data: payload });
+    } else {
+      createMutation.mutate(payload);
+    }
+  };
+
+  const addLineItem = () => {
+    setLineItems([...lineItems, { description: "", quantity: "", unitPrice: "", total: 0 }]);
+  };
+
+  const removeLineItem = (index: number) => {
+    if (lineItems.length > 1) {
+      setLineItems(lineItems.filter((_, i) => i !== index));
+    }
+  };
+
+  const updateLineItem = (index: number, field: keyof LineItem, value: string | number) => {
+    const newItems = [...lineItems];
+    newItems[index] = { ...newItems[index], [field]: value };
+    
+    if (field === 'quantity' || field === 'unitPrice') {
+      const qty = parseFloat(newItems[index].quantity) || 0;
+      const price = parseFloat(newItems[index].unitPrice) || 0;
+      newItems[index].total = qty * price;
+    }
+    
+    setLineItems(newItems);
+  };
+
+  const calculateSubtotal = () => {
+    return lineItems.reduce((sum, item) => sum + (item.total || 0), 0);
+  };
+
+  const calculateGST = () => {
+    const subtotal = calculateSubtotal();
+    const gstRate = parseFloat(form.watch("gstRate")) || 0;
+    return (subtotal * gstRate) / 100;
+  };
+
+  const calculateTotal = () => {
+    return calculateSubtotal() + calculateGST();
+  };
+
+  const handleEdit = async (po: PurchaseOrder) => {
+    try {
+      const response = await fetch(`/api/purchase-orders/${po.id}/items`);
+      const items: PurchaseOrderItem[] = await response.json();
+      
+      setEditingPO({ ...po, items });
+      
+      form.reset({
+        poNumber: po.poNumber,
+        poDate: new Date(po.poDate).toISOString().slice(0, 10),
+        vendorId: po.vendorId,
+        deliveryAddress: po.deliveryAddress,
+        expectedDeliveryDate: po.expectedDeliveryDate ? new Date(po.expectedDeliveryDate).toISOString().slice(0, 10) : "",
+        paymentTerms: po.paymentTerms || "Net 30",
+        shippingMethod: po.shippingMethod || "",
+        remarks: po.remarks || "",
+        gstType: po.gstType as any,
+        gstRate: String(po.gstRate || "18"),
+        status: po.status as any,
+      });
+
+      setLineItems(items.map((item: PurchaseOrderItem) => ({
+        description: item.description,
+        quantity: String(item.quantity),
+        unitPrice: String(item.unitPrice),
+        total: parseFloat(String(item.total)),
+      })));
+      
+      setOpen(true);
+    } catch (error) {
+      toast({ 
+        title: "Error", 
+        description: "Failed to load purchase order details", 
+        variant: "destructive" 
+      });
+    }
+  };
+
+  const handleDelete = (id: string, poNumber: string) => {
+    if (confirm(`Are you sure you want to delete purchase order "${poNumber}"?`)) {
+      deleteMutation.mutate(id);
+    }
+  };
+
+  const handleCloseDialog = () => {
+    setOpen(false);
+    setEditingPO(null);
+    form.reset();
+    setLineItems([{ description: "", quantity: "", unitPrice: "", total: 0 }]);
+  };
+
+  async function exportToPDF() {
+    try {
+      const { default: jsPDF } = await import("jspdf");
+      
+      const formData = form.getValues();
+      const selectedVendor = vendors?.find(v => v.id === formData.vendorId);
+      
+      if (!selectedVendor) {
+        toast({ title: "Error", description: "Vendor not found", variant: "destructive" });
+        return;
+      }
+
+      const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+      
+      let yPos = 40;
+      const leftMargin = 40;
+      const rightMargin = 555;
+      const pageWidth = 595;
+      
+      // Header - Company Name
+      pdf.setFontSize(20);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("EcoSmartCRM", leftMargin, yPos);
+      yPos += 10;
+      
+      pdf.setFontSize(10);
+      pdf.setFont("helvetica", "normal");
+      pdf.text("IT System Integrator", leftMargin, yPos);
+      yPos += 30;
+      
+      // PO Title
+      pdf.setFontSize(16);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("PURCHASE ORDER", leftMargin, yPos);
+      yPos += 25;
+      
+      // PO Number and Date
+      pdf.setFontSize(10);
+      pdf.setFont("helvetica", "normal");
+      pdf.text(`PO Number: ${formData.poNumber}`, leftMargin, yPos);
+      pdf.text(`Date: ${format(new Date(formData.poDate), "dd MMM yyyy")}`, rightMargin - 100, yPos, { align: "right" });
+      yPos += 25;
+      
+      // Vendor Information
+      pdf.setFontSize(12);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("Vendor:", leftMargin, yPos);
+      yPos += 15;
+      
+      pdf.setFontSize(10);
+      pdf.setFont("helvetica", "normal");
+      pdf.text(selectedVendor.vendorName, leftMargin, yPos);
+      yPos += 12;
+      
+      if (selectedVendor.address) {
+        const addressLines = pdf.splitTextToSize(selectedVendor.address, 250);
+        pdf.text(addressLines, leftMargin, yPos);
+        yPos += addressLines.length * 12;
+      }
+      
+      if (selectedVendor.contactPerson) {
+        pdf.text(`Contact: ${selectedVendor.contactPerson}`, leftMargin, yPos);
+        yPos += 12;
+      }
+      
+      if (selectedVendor.email) {
+        pdf.text(`Email: ${selectedVendor.email}`, leftMargin, yPos);
+        yPos += 12;
+      }
+      
+      if (selectedVendor.phone) {
+        pdf.text(`Phone: ${selectedVendor.phone}`, leftMargin, yPos);
+        yPos += 12;
+      }
+      
+      yPos += 15;
+      
+      // Delivery Address
+      pdf.setFontSize(12);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("Deliver To:", leftMargin, yPos);
+      yPos += 15;
+      
+      pdf.setFontSize(10);
+      pdf.setFont("helvetica", "normal");
+      const deliveryLines = pdf.splitTextToSize(formData.deliveryAddress, 250);
+      pdf.text(deliveryLines, leftMargin, yPos);
+      yPos += deliveryLines.length * 12 + 20;
+      
+      // Line Items Table
+      pdf.setFontSize(12);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("Items:", leftMargin, yPos);
+      yPos += 15;
+      
+      // Table Header
+      pdf.setFontSize(9);
+      pdf.setFont("helvetica", "bold");
+      const colWidths = { desc: 300, qty: 60, price: 80, total: 80 };
+      let xPos = leftMargin;
+      
+      pdf.text("Description", xPos, yPos);
+      xPos += colWidths.desc;
+      pdf.text("Qty", xPos, yPos, { align: "right" });
+      xPos += colWidths.qty;
+      pdf.text("Unit Price", xPos, yPos, { align: "right" });
+      xPos += colWidths.price;
+      pdf.text("Total", xPos, yPos, { align: "right" });
+      
+      yPos += 5;
+      pdf.line(leftMargin, yPos, rightMargin, yPos);
+      yPos += 15;
+      
+      // Table Rows
+      pdf.setFont("helvetica", "normal");
+      const validItems = lineItems.filter(item => item.description.trim());
+      
+      for (const item of validItems) {
+        if (yPos > 750) {
+          pdf.addPage();
+          yPos = 40;
+        }
+        
+        xPos = leftMargin;
+        const descLines = pdf.splitTextToSize(item.description, colWidths.desc - 10);
+        pdf.text(descLines, xPos, yPos);
+        
+        xPos += colWidths.desc;
+        pdf.text(item.quantity, xPos, yPos, { align: "right" });
+        
+        xPos += colWidths.qty;
+        pdf.text(`₹${parseFloat(item.unitPrice).toFixed(2)}`, xPos, yPos, { align: "right" });
+        
+        xPos += colWidths.price;
+        pdf.text(`₹${item.total.toFixed(2)}`, xPos, yPos, { align: "right" });
+        
+        yPos += Math.max(descLines.length * 12, 15);
+      }
+      
+      yPos += 10;
+      pdf.line(leftMargin, yPos, rightMargin, yPos);
+      yPos += 20;
+      
+      // Totals
+      pdf.setFont("helvetica", "bold");
+      const subtotal = calculateSubtotal();
+      const gstAmount = calculateGST();
+      const total = calculateTotal();
+      const gstRate = parseFloat(formData.gstRate);
+      
+      const totalsX = rightMargin - 80;
+      const labelsX = totalsX - 100;
+      
+      pdf.text("Subtotal:", labelsX, yPos);
+      pdf.text(`₹${subtotal.toFixed(2)}`, totalsX, yPos, { align: "right" });
+      yPos += 15;
+      
+      if (formData.gstType === "CGST_SGST") {
+        const halfGst = gstAmount / 2;
+        pdf.text(`CGST (${(gstRate / 2).toFixed(1)}%):`, labelsX, yPos);
+        pdf.text(`₹${halfGst.toFixed(2)}`, totalsX, yPos, { align: "right" });
+        yPos += 15;
+        
+        pdf.text(`SGST (${(gstRate / 2).toFixed(1)}%):`, labelsX, yPos);
+        pdf.text(`₹${halfGst.toFixed(2)}`, totalsX, yPos, { align: "right" });
+        yPos += 15;
+      } else {
+        pdf.text(`IGST (${gstRate.toFixed(1)}%):`, labelsX, yPos);
+        pdf.text(`₹${gstAmount.toFixed(2)}`, totalsX, yPos, { align: "right" });
+        yPos += 15;
+      }
+      
+      pdf.setFontSize(11);
+      pdf.text("Total Amount:", labelsX, yPos);
+      pdf.text(`₹${total.toFixed(2)}`, totalsX, yPos, { align: "right" });
+      yPos += 25;
+      
+      // Additional Information
+      if (formData.paymentTerms || formData.expectedDeliveryDate || formData.shippingMethod) {
+        pdf.setFontSize(10);
+        pdf.setFont("helvetica", "bold");
+        pdf.text("Terms & Conditions:", leftMargin, yPos);
+        yPos += 15;
+        
+        pdf.setFont("helvetica", "normal");
+        
+        if (formData.paymentTerms) {
+          pdf.text(`Payment Terms: ${formData.paymentTerms}`, leftMargin, yPos);
+          yPos += 12;
+        }
+        
+        if (formData.expectedDeliveryDate) {
+          pdf.text(`Expected Delivery: ${format(new Date(formData.expectedDeliveryDate), "dd MMM yyyy")}`, leftMargin, yPos);
+          yPos += 12;
+        }
+        
+        if (formData.shippingMethod) {
+          pdf.text(`Shipping Method: ${formData.shippingMethod}`, leftMargin, yPos);
+          yPos += 12;
+        }
+      }
+      
+      if (formData.remarks) {
+        yPos += 10;
+        pdf.setFont("helvetica", "bold");
+        pdf.text("Remarks:", leftMargin, yPos);
+        yPos += 12;
+        
+        pdf.setFont("helvetica", "normal");
+        const remarkLines = pdf.splitTextToSize(formData.remarks, pageWidth - 80);
+        pdf.text(remarkLines, leftMargin, yPos);
+      }
+      
+      pdf.save(`PO_${formData.poNumber}_${format(new Date(), "yyyyMMdd")}.pdf`);
+      
+      toast({ 
+        title: "Success", 
+        description: "PDF exported successfully" 
+      });
+      
+    } catch (error) {
+      console.error("PDF generation error:", error);
+      toast({ 
+        title: "Error", 
+        description: "Failed to generate PDF", 
+        variant: "destructive" 
+      });
+    }
+  }
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-full">
+        <div className="text-lg">Loading...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold" data-testid="text-page-title">Purchase Orders</h1>
+          <p className="text-muted-foreground" data-testid="text-page-description">
+            Manage purchase orders for vendors
+          </p>
+        </div>
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogTrigger asChild>
+            <Button onClick={() => { setEditingPO(null); form.reset(); }} data-testid="button-create-po">
+              <Plus className="mr-2 h-4 w-4" />
+              Create PO
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle data-testid="text-dialog-title">
+                {editingPO ? "Edit Purchase Order" : "Create Purchase Order"}
+              </DialogTitle>
+            </DialogHeader>
+            
+            <Form {...form}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="poNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>PO Number</FormLabel>
+                        <FormControl>
+                          <Input {...field} readOnly data-testid="input-po-number" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={form.control}
+                    name="poDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>PO Date</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} data-testid="input-po-date" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="vendorId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Vendor *</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-vendor">
+                              <SelectValue placeholder="Select vendor" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {vendors?.map((vendor) => (
+                              <SelectItem key={vendor.id} value={vendor.id} data-testid={`select-vendor-${vendor.id}`}>
+                                {vendor.vendorName}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="status"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Status</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-status">
+                              <SelectValue />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="Draft">Draft</SelectItem>
+                            <SelectItem value="Issued">Issued</SelectItem>
+                            <SelectItem value="Cancelled">Cancelled</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="deliveryAddress"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Delivery Address *</FormLabel>
+                      <FormControl>
+                        <Textarea {...field} rows={3} data-testid="input-delivery-address" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="expectedDeliveryDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Expected Delivery Date</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} data-testid="input-expected-delivery-date" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="paymentTerms"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Payment Terms</FormLabel>
+                        <FormControl>
+                          <Input {...field} placeholder="e.g., Net 30" data-testid="input-payment-terms" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="shippingMethod"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Shipping Method</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="e.g., Standard Shipping" data-testid="input-shipping-method" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <Separator />
+
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-lg font-semibold">Line Items</h3>
+                    <Button type="button" variant="outline" size="sm" onClick={addLineItem} data-testid="button-add-item">
+                      <Plus className="h-4 w-4 mr-2" />
+                      Add Item
+                    </Button>
+                  </div>
+
+                  <div className="space-y-3">
+                    {lineItems.map((item, index) => (
+                      <div key={index} className="grid grid-cols-12 gap-2 items-start">
+                        <div className="col-span-5">
+                          <Input
+                            placeholder="Description"
+                            value={item.description}
+                            onChange={(e) => updateLineItem(index, "description", e.target.value)}
+                            data-testid={`input-item-description-${index}`}
+                          />
+                        </div>
+                        <div className="col-span-2">
+                          <Input
+                            type="number"
+                            placeholder="Qty"
+                            value={item.quantity}
+                            onChange={(e) => updateLineItem(index, "quantity", e.target.value)}
+                            data-testid={`input-item-quantity-${index}`}
+                          />
+                        </div>
+                        <div className="col-span-2">
+                          <Input
+                            type="number"
+                            placeholder="Unit Price"
+                            value={item.unitPrice}
+                            onChange={(e) => updateLineItem(index, "unitPrice", e.target.value)}
+                            data-testid={`input-item-unit-price-${index}`}
+                          />
+                        </div>
+                        <div className="col-span-2">
+                          <Input
+                            value={item.total.toFixed(2)}
+                            readOnly
+                            className="bg-muted"
+                            data-testid={`text-item-total-${index}`}
+                          />
+                        </div>
+                        <div className="col-span-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => removeLineItem(index)}
+                            disabled={lineItems.length === 1}
+                            data-testid={`button-remove-item-${index}`}
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="flex justify-end space-y-2">
+                    <div className="w-80 space-y-2">
+                      <div className="flex justify-between text-sm">
+                        <span>Subtotal:</span>
+                        <span data-testid="text-subtotal">₹{calculateSubtotal().toFixed(2)}</span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <FormField
+                          control={form.control}
+                          name="gstType"
+                          render={({ field }) => (
+                            <FormItem>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger data-testid="select-gst-type">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  <SelectItem value="CGST_SGST">CGST + SGST</SelectItem>
+                                  <SelectItem value="IGST">IGST</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </FormItem>
+                          )}
+                        />
+
+                        <FormField
+                          control={form.control}
+                          name="gstRate"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormControl>
+                                <Input 
+                                  {...field} 
+                                  type="number" 
+                                  placeholder="GST %" 
+                                  data-testid="input-gst-rate" 
+                                />
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      {form.watch("gstType") === "CGST_SGST" ? (
+                        <>
+                          <div className="flex justify-between text-sm">
+                            <span>CGST ({(parseFloat(form.watch("gstRate")) / 2).toFixed(1)}%):</span>
+                            <span data-testid="text-cgst">₹{(calculateGST() / 2).toFixed(2)}</span>
+                          </div>
+                          <div className="flex justify-between text-sm">
+                            <span>SGST ({(parseFloat(form.watch("gstRate")) / 2).toFixed(1)}%):</span>
+                            <span data-testid="text-sgst">₹{(calculateGST() / 2).toFixed(2)}</span>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="flex justify-between text-sm">
+                          <span>IGST ({parseFloat(form.watch("gstRate")).toFixed(1)}%):</span>
+                          <span data-testid="text-igst">₹{calculateGST().toFixed(2)}</span>
+                        </div>
+                      )}
+
+                      <Separator />
+                      <div className="flex justify-between font-bold">
+                        <span>Total:</span>
+                        <span data-testid="text-total">₹{calculateTotal().toFixed(2)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <FormField
+                  control={form.control}
+                  name="remarks"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Remarks</FormLabel>
+                      <FormControl>
+                        <Textarea {...field} rows={3} data-testid="input-remarks" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <div className="flex justify-end gap-2">
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={exportToPDF}
+                    data-testid="button-export-pdf"
+                  >
+                    <Download className="h-4 w-4 mr-2" />
+                    Export PDF
+                  </Button>
+                  <Button 
+                    type="button" 
+                    variant="outline" 
+                    onClick={handleCloseDialog}
+                    data-testid="button-cancel"
+                  >
+                    Cancel
+                  </Button>
+                  <Button 
+                    type="submit" 
+                    disabled={createMutation.isPending || updateMutation.isPending}
+                    data-testid="button-submit"
+                  >
+                    {editingPO ? "Update" : "Create"} PO
+                  </Button>
+                </div>
+              </form>
+            </Form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <div className="grid gap-4">
+        {!purchaseOrders || purchaseOrders.length === 0 ? (
+          <Card>
+            <CardContent className="flex flex-col items-center justify-center py-12">
+              <FileText className="h-12 w-12 text-muted-foreground mb-4" />
+              <p className="text-lg font-semibold mb-2" data-testid="text-no-pos">No Purchase Orders</p>
+              <p className="text-sm text-muted-foreground mb-4">
+                Create your first purchase order to get started
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          purchaseOrders.map((po) => {
+            const vendor = vendors?.find(v => v.id === po.vendorId);
+            
+            return (
+              <Card key={po.id} className="hover-elevate" data-testid={`card-po-${po.id}`}>
+                <CardHeader>
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <div className="flex items-center gap-3 mb-2">
+                        <CardTitle className="text-xl" data-testid={`text-po-number-${po.id}`}>
+                          {po.poNumber}
+                        </CardTitle>
+                        <Badge className={statusColors[po.status]} data-testid={`badge-status-${po.id}`}>
+                          {po.status}
+                        </Badge>
+                      </div>
+                      <div className="grid grid-cols-2 gap-4 text-sm text-muted-foreground">
+                        <div className="flex items-center gap-2">
+                          <Building2 className="h-4 w-4" />
+                          <span data-testid={`text-vendor-${po.id}`}>{vendor?.vendorName || "Unknown Vendor"}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Calendar className="h-4 w-4" />
+                          <span data-testid={`text-po-date-${po.id}`}>
+                            {format(new Date(po.poDate), "dd MMM yyyy")}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <User className="h-4 w-4" />
+                          <span>Created by User</span>
+                        </div>
+                        {po.expectedDeliveryDate && (
+                          <div className="flex items-center gap-2">
+                            <Calendar className="h-4 w-4" />
+                            <span>
+                              Expected: {format(new Date(po.expectedDeliveryDate), "dd MMM yyyy")}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => handleEdit(po)}
+                        data-testid={`button-edit-${po.id}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      {user?.role === "Admin" && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(po.id, po.poNumber)}
+                          data-testid={`button-delete-${po.id}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </CardHeader>
+              </Card>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+}
