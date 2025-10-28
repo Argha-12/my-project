@@ -36,7 +36,8 @@ export const productServiceEnum = pgEnum("product_service", [
   "Software",
   "Email & Colaboration",
   "Audio Visual Solution",
-  "Web & Application"
+  "Web & Application",
+  "Others"
 ]);
 
 // Users table

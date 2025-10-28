@@ -57,7 +57,8 @@ const productServices = [
   "Software",
   "Email & Colaboration",
   "Audio Visual Solution",
-  "Web & Application"
+  "Web & Application",
+  "Others"
 ];
 
 export default function Tickets() {
