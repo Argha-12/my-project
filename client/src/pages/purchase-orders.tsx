@@ -52,6 +52,36 @@ const statusColors = {
   Cancelled: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
 };
 
+// Convert number to words (Indian format)
+function numberToWords(num: number): string {
+  if (num === 0) return "Zero Rupees Only";
+  
+  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  const teens = ["Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  
+  function convertLessThanThousand(n: number): string {
+    if (n === 0) return "";
+    if (n < 10) return ones[n];
+    if (n < 20) return teens[n - 10];
+    if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 !== 0 ? " " + ones[n % 10] : "");
+    return ones[Math.floor(n / 100)] + " Hundred" + (n % 100 !== 0 ? " " + convertLessThanThousand(n % 100) : "");
+  }
+  
+  const crore = Math.floor(num / 10000000);
+  const lakh = Math.floor((num % 10000000) / 100000);
+  const thousand = Math.floor((num % 100000) / 1000);
+  const remainder = num % 1000;
+  
+  let result = "";
+  if (crore > 0) result += convertLessThanThousand(crore) + " Crore ";
+  if (lakh > 0) result += convertLessThanThousand(lakh) + " Lakh ";
+  if (thousand > 0) result += convertLessThanThousand(thousand) + " Thousand ";
+  if (remainder > 0) result += convertLessThanThousand(remainder);
+  
+  return "Rupees " + result.trim() + " Only";
+}
+
 export default function PurchaseOrders() {
   const [open, setOpen] = useState(false);
   const [viewOpen, setViewOpen] = useState(false);
@@ -485,7 +515,14 @@ export default function PurchaseOrders() {
       pdf.setFontSize(11);
       pdf.text("Total Amount:", labelsX, yPos);
       pdf.text(`Rs. ${total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, totalsX, yPos, { align: "right" });
-      yPos += 25;
+      yPos += 15;
+      
+      // Amount in Words
+      pdf.setFontSize(9);
+      pdf.setFont("helvetica", "italic");
+      const amountInWords = numberToWords(Math.floor(total));
+      pdf.text(`Amount in Words: ${amountInWords}`, leftMargin, yPos);
+      yPos += 20;
       
       // Terms
       if (formData.paymentTerms || formData.deliveryTerms) {
@@ -1170,6 +1207,11 @@ export default function PurchaseOrders() {
                         </td>
                         <td className="px-4 py-3 text-base text-right font-bold">
                           ₹{Number(viewingPO.total).toLocaleString("en-IN")}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td colSpan={4} className="px-4 py-2 text-sm italic text-muted-foreground">
+                          Amount in Words: {numberToWords(Math.floor(Number(viewingPO.total)))}
                         </td>
                       </tr>
                     </tfoot>
