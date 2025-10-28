@@ -1,233 +1,91 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertCustomerSchema, type Customer, type User, type Ticket } from "@shared/schema";
+import { insertCustomerSchema, type Customer } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, Building2, Mail, Phone, MapPin, Download, Copy, History, Calendar, AlertCircle, Upload, FileDown } from "lucide-react";
+import { Plus, Pencil, Trash2, Building2, Mail, Phone, MapPin, Download, Upload, FileDown, DollarSign, FileText } from "lucide-react";
 import { exportToCSV } from "@/lib/csvExport";
 import { canUserExport } from "@/lib/exportPermissions";
-import { format } from "date-fns";
+import { useAuth } from "@/lib/auth";
 import Papa from "papaparse";
 
-const leadSources = ["Website", "Referral", "Cold Call", "Partner", "Trade Show", "Advertisement", "Social Media", "Other"];
+const registrationTypes = ["Customer", "Vendor", "Both"];
+const businessEntityTypes = ["Proprietorship", "Partnership", "Private Limited", "Public Limited", "LLP", "NGO", "Government"];
+const businessCategories = ["IT Services", "Manufacturing", "Trading", "Retail", "Wholesale", "Consulting", "Construction", "Healthcare", "Education", "Other"];
+const statuses = ["Pending", "Active", "Inactive", "Suspended"];
 
-const priorityColors = {
-  Low: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-  Medium: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
-  High: "bg-orange-100 text-orange-800 dark:bg-orange-900 dark:text-orange-200",
-  Critical: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
-};
-
-const statusColors = {
-  Open: "bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200",
-  "In Progress": "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
-  Resolved: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
-  Closed: "bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200",
-};
-
-function SupportHistoryDialog({ customer, users }: { customer: Customer; users: User[] | undefined }) {
-  const [isOpen, setIsOpen] = useState(false);
-
-  const { data: tickets, isLoading } = useQuery<Ticket[]>({
-    queryKey: ["/api/customers", customer.id, "tickets"],
-    enabled: isOpen,
-  });
-
-  const userMap = new Map(users?.map(u => [u.id, u.name]) || []);
-
-  // Sort tickets by date (newest first)
-  const sortedTickets = tickets?.slice().sort((a, b) => 
-    new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  ) || [];
-
-  return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <DialogTrigger asChild>
-        <Button 
-          variant="outline" 
-          size="sm"
-          className="w-full mt-2"
-          data-testid={`button-support-history-${customer.id}`}
-        >
-          <History className="w-4 h-4 mr-2" />
-          Support History
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Support History - {customer.name}</DialogTitle>
-          <p className="text-sm text-muted-foreground">{customer.company}</p>
-        </DialogHeader>
-        
-        <div className="space-y-4 mt-4">
-          {isLoading ? (
-            <div className="text-center py-8 text-muted-foreground">Loading support history...</div>
-          ) : sortedTickets.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              <AlertCircle className="w-12 h-12 mx-auto mb-2 opacity-50" />
-              <p>No support tickets found for this customer</p>
-            </div>
-          ) : (
-            sortedTickets.map((ticket) => (
-              <Card key={ticket.id} className="hover-elevate" data-testid={`ticket-card-${ticket.id}`}>
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1">
-                      <CardTitle className="text-base" data-testid={`ticket-title-${ticket.id}`}>
-                        {ticket.title}
-                      </CardTitle>
-                      <div className="flex items-center gap-2 mt-2 text-sm text-muted-foreground">
-                        <Calendar className="w-3 h-3" />
-                        <span data-testid={`ticket-date-${ticket.id}`}>
-                          {format(new Date(ticket.createdAt), "PPP 'at' p")}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <Badge 
-                        className={priorityColors[ticket.priority as keyof typeof priorityColors]}
-                        data-testid={`ticket-priority-${ticket.id}`}
-                      >
-                        {ticket.priority}
-                      </Badge>
-                      <Badge 
-                        className={statusColors[ticket.status as keyof typeof statusColors]}
-                        data-testid={`ticket-status-${ticket.id}`}
-                      >
-                        {ticket.status}
-                      </Badge>
-                    </div>
-                  </div>
-                </CardHeader>
-                <CardContent className="space-y-2 text-sm">
-                  <div>
-                    <span className="font-semibold">Category: </span>
-                    <span data-testid={`ticket-category-${ticket.id}`}>{ticket.issueCategory}</span>
-                  </div>
-                  <div>
-                    <span className="font-semibold">Description: </span>
-                    <p className="text-muted-foreground mt-1" data-testid={`ticket-description-${ticket.id}`}>
-                      {ticket.description}
-                    </p>
-                  </div>
-                  {ticket.assignedEngineer && (
-                    <div>
-                      <span className="font-semibold">Engineer: </span>
-                      <span data-testid={`ticket-engineer-${ticket.id}`}>
-                        {userMap.get(ticket.assignedEngineer) || "Unknown"}
-                      </span>
-                    </div>
-                  )}
-                  {ticket.resolvedAt && (
-                    <div className="pt-2 border-t">
-                      <span className="font-semibold text-green-600 dark:text-green-400">Resolved: </span>
-                      <span data-testid={`ticket-resolved-${ticket.id}`}>
-                        {format(new Date(ticket.resolvedAt), "PPP 'at' p")}
-                      </span>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            ))
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-export default function CustomersPage() {
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [isImporting, setIsImporting] = useState(false);
+export default function Customers() {
+  const [open, setOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const { user } = useAuth();
+  const hasExportPermission = canUserExport(user);
 
-  const { data: customers } = useQuery<Customer[]>({
+  const { data: customers, isLoading } = useQuery<Customer[]>({
     queryKey: ["/api/customers"],
   });
-
-  const { data: users } = useQuery<User[]>({
-    queryKey: ["/api/users"],
-  });
-
-  const { data: currentUser } = useQuery<User>({
-    queryKey: ["/api/user"],
-  });
-
-  const hasExportPermission = canUserExport(currentUser);
 
   const form = useForm({
     resolver: zodResolver(insertCustomerSchema),
     defaultValues: {
-      firstName: "",
-      lastName: "",
-      name: "",
-      company: "",
-      email: "",
-      phone: "",
-      mobile: "",
-      otherPhone: "",
-      homePhone: "",
-      fax: "",
-      title: "",
-      department: "",
-      leadSource: "",
-      assistant: "",
-      secondaryEmail: "",
-      skypeId: "",
-      twitter: "",
+      registrationType: "Customer",
+      companyName: "",
+      businessEntityType: undefined,
       address: "",
       city: "",
       state: "",
-      zipCode: "",
-      country: "",
-      otherAddress: "",
-      otherCity: "",
-      otherState: "",
-      otherZipCode: "",
-      otherCountry: "",
-      description: "",
-      dateOfBirth: undefined,
-      emailOptOut: false,
-      assignedTo: undefined,
-      reportingTo: undefined,
-      vendorName: "",
-      accountName: "",
+      pin: "",
+      country: "India",
+      contactName: "",
+      contactNumber: "",
+      email: "",
+      gstin: "",
+      pan: "",
+      bankName: "",
+      accountNumber: "",
+      ifsc: "",
+      micr: "",
+      msme: "",
+      turnover: "",
+      businessCategory: undefined,
+      status: "Pending",
+      createdBy: undefined,
+      verifiedBy: undefined,
+      verifiedAt: undefined,
     },
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: any) => apiRequest("POST", "/api/customers", data),
+    mutationFn: (data: any) => apiRequest("POST", "/api/customers", { ...data, createdBy: user?.id }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
-      toast({ title: "Success", description: "Customer created successfully" });
-      setIsDialogOpen(false);
+      toast({ title: "Success", description: "Customer registered successfully" });
+      setOpen(false);
       form.reset();
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to create customer", variant: "destructive" });
+      toast({ title: "Error", description: "Failed to register customer", variant: "destructive" });
     },
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: any }) => 
+    mutationFn: ({ id, data }: { id: string; data: any }) =>
       apiRequest("PATCH", `/api/customers/${id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
       toast({ title: "Success", description: "Customer updated successfully" });
-      setIsDialogOpen(false);
+      setOpen(false);
       setEditingCustomer(null);
       form.reset();
     },
@@ -240,73 +98,75 @@ export default function CustomersPage() {
     mutationFn: (id: string) => apiRequest("DELETE", `/api/customers/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
-      toast({ title: "Success", description: "Customer deleted" });
+      toast({ title: "Success", description: "Customer deleted successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete customer", variant: "destructive" });
     },
   });
+
+  const bulkImportMutation = useMutation({
+    mutationFn: (data: any[]) => apiRequest("POST", "/api/customers/bulk-import", data),
+    onSuccess: (response: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
+      const successCount = response?.success ?? 0;
+      toast({
+        title: "Import Complete",
+        description: `Successfully imported ${successCount} customer(s)`,
+      });
+      if (response?.errors && response.errors.length > 0) {
+        console.error("Import errors:", response.errors);
+      }
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to import customers", variant: "destructive" });
+    },
+  });
+
+  const onSubmit = (data: any) => {
+    if (editingCustomer) {
+      updateMutation.mutate({ id: editingCustomer.id, data });
+    } else {
+      createMutation.mutate(data);
+    }
+  };
 
   const handleEdit = (customer: Customer) => {
     setEditingCustomer(customer);
     form.reset({
-      firstName: customer.firstName || "",
-      lastName: customer.lastName || "",
-      name: customer.name || "",
-      company: customer.company || "",
-      email: customer.email || "",
-      phone: customer.phone || "",
-      mobile: customer.mobile || "",
-      otherPhone: customer.otherPhone || "",
-      homePhone: customer.homePhone || "",
-      fax: customer.fax || "",
-      title: customer.title || "",
-      department: customer.department || "",
-      leadSource: customer.leadSource || "",
-      assistant: customer.assistant || "",
-      secondaryEmail: customer.secondaryEmail || "",
-      skypeId: customer.skypeId || "",
-      twitter: customer.twitter || "",
-      address: customer.address || "",
-      city: customer.city || "",
-      state: customer.state || "",
-      zipCode: customer.zipCode || "",
-      country: customer.country || "",
-      otherAddress: customer.otherAddress || "",
-      otherCity: customer.otherCity || "",
-      otherState: customer.otherState || "",
-      otherZipCode: customer.otherZipCode || "",
-      otherCountry: customer.otherCountry || "",
-      description: customer.description || "",
-      dateOfBirth: customer.dateOfBirth ? new Date(customer.dateOfBirth).toISOString().split('T')[0] : undefined,
-      emailOptOut: customer.emailOptOut || false,
-      assignedTo: customer.assignedTo || undefined,
-      reportingTo: customer.reportingTo || undefined,
-      vendorName: customer.vendorName || "",
-      accountName: customer.accountName || "",
-    } as any);
-    setIsDialogOpen(true);
+      registrationType: customer.registrationType as any,
+      companyName: customer.companyName,
+      businessEntityType: customer.businessEntityType as any,
+      address: customer.address,
+      city: customer.city,
+      state: customer.state,
+      pin: customer.pin,
+      country: customer.country,
+      contactName: customer.contactName,
+      contactNumber: customer.contactNumber,
+      email: customer.email,
+      gstin: customer.gstin || "",
+      pan: customer.pan || "",
+      bankName: customer.bankName || "",
+      accountNumber: customer.accountNumber || "",
+      ifsc: customer.ifsc || "",
+      micr: customer.micr || "",
+      msme: customer.msme || "",
+      turnover: customer.turnover ? String(customer.turnover) : "",
+      businessCategory: customer.businessCategory as any,
+      status: customer.status as any,
+      createdBy: customer.createdBy || undefined,
+      verifiedBy: customer.verifiedBy || undefined,
+      verifiedAt: customer.verifiedAt || undefined,
+    });
+    setOpen(true);
   };
 
-  const onSubmit = (data: any) => {
-    // Generate full name from first and last name if provided
-    const fullName = data.firstName && data.lastName 
-      ? `${data.firstName} ${data.lastName}`.trim()
-      : data.name || data.firstName || data.lastName || "Unnamed Contact";
-    
-    const cleanedData = {
-      ...data,
-      name: fullName,
-      assignedTo: data.assignedTo || null,
-      reportingTo: data.reportingTo || null,
-      dateOfBirth: data.dateOfBirth || null,
-    };
-    
-    if (editingCustomer) {
-      updateMutation.mutate({ id: editingCustomer.id, data: cleanedData });
-    } else {
-      createMutation.mutate(cleanedData);
+  const handleDelete = (id: string, companyName: string) => {
+    if (confirm(`Are you sure you want to delete "${companyName}"?`)) {
+      deleteMutation.mutate(id);
     }
   };
-
-  const userMap = new Map(users?.map(u => [u.id, u.name]) || []);
 
   const handleExport = () => {
     if (!customers || customers.length === 0) {
@@ -315,142 +175,99 @@ export default function CustomersPage() {
     }
 
     const exportData = customers.map(c => ({
-      Name: c.name,
-      'First Name': c.firstName || '',
-      'Last Name': c.lastName || '',
-      Company: c.company,
-      Email: c.email,
-      Phone: c.phone || '',
-      Mobile: c.mobile || '',
-      Title: c.title || '',
-      Department: c.department || '',
-      Address: c.address || '',
-      City: c.city || '',
-      State: c.state || '',
-      Country: c.country || '',
-      'Assigned To': c.assignedTo ? userMap.get(c.assignedTo) || '' : '',
+      'Registration Type': c.registrationType,
+      'Company Name': c.companyName,
+      'Business Entity': c.businessEntityType,
+      'Contact Name': c.contactName,
+      'Contact Number': c.contactNumber,
+      'Email': c.email,
+      'Address': c.address,
+      'City': c.city,
+      'State': c.state,
+      'PIN': c.pin,
+      'Country': c.country,
+      'GSTIN': c.gstin || '',
+      'PAN': c.pan || '',
+      'Bank Name': c.bankName || '',
+      'Account Number': c.accountNumber || '',
+      'IFSC': c.ifsc || '',
+      'MICR': c.micr || '',
+      'MSME': c.msme || '',
+      'Turnover': c.turnover || '',
+      'Business Category': c.businessCategory,
+      'Status': c.status,
     }));
 
-    exportToCSV(exportData, `customers_${new Date().toISOString().split('T')[0]}`);
-    toast({ title: "Success", description: "Customers exported successfully" });
+    exportToCSV(exportData, 'customers');
   };
 
-  const copyAddress = () => {
-    const address = form.getValues("address");
-    const city = form.getValues("city");
-    const state = form.getValues("state");
-    const zipCode = form.getValues("zipCode");
-    const country = form.getValues("country");
-
-    form.setValue("otherAddress", address || "");
-    form.setValue("otherCity", city || "");
-    form.setValue("otherState", state || "");
-    form.setValue("otherZipCode", zipCode || "");
-    form.setValue("otherCountry", country || "");
-
-    toast({ title: "Address Copied", description: "Mailing address copied to other address" });
+  const handleDownloadSample = () => {
+    const sampleData = [{
+      'Registration Type': 'Customer',
+      'Company Name': 'Sample Corp',
+      'Business Entity': 'Private Limited',
+      'Contact Name': 'John Doe',
+      'Contact Number': '+91 9876543210',
+      'Email': 'contact@sample.com',
+      'Address': '123 Main Street',
+      'City': 'Mumbai',
+      'State': 'Maharashtra',
+      'PIN': '400001',
+      'Country': 'India',
+      'GSTIN': '27AABCU9603R1ZX',
+      'PAN': 'AABCU9603R',
+      'Bank Name': 'HDFC Bank',
+      'Account Number': '50100123456789',
+      'IFSC': 'HDFC0001234',
+      'MICR': '400240002',
+      'MSME': 'UDYAM-MH-00-0012345',
+      'Turnover': '5000000',
+      'Business Category': 'IT Services',
+      'Status': 'Active',
+    }];
+    exportToCSV(sampleData, 'customer_sample_template');
   };
 
-  const downloadSampleCSV = () => {
-    const sampleData = [
-      {
-        'First Name': 'John',
-        'Last Name': 'Doe',
-        'Full Name': 'John Doe',
-        Company: 'Acme Corp',
-        Email: 'john@acme.com',
-        Phone: '+1-555-0100',
-        Mobile: '+1-555-0101',
-        'Other Phone': '',
-        'Home Phone': '',
-        Fax: '',
-        Title: 'CTO',
-        Department: 'Technology',
-        'Mailing Street': '123 Main St',
-        'Other Street': '',
-        'Mailing City': 'New York',
-        'Other City': '',
-        'Mailing State': 'NY',
-        'Other State': '',
-        'Mailing Zip': '10001',
-        'Other Zip': '',
-        'Mailing Country': 'USA',
-        'Other Country': '',
-        'Lead Source': 'Website',
-        Description: 'Sample customer description',
-      },
-    ];
-
-    exportToCSV(sampleData, 'customer_import_sample');
-    toast({ title: 'Success', description: 'Sample CSV template downloaded' });
-  };
-
-  const importMutation = useMutation({
-    mutationFn: (data: any[]) => apiRequest('POST', '/api/customers/bulk-import', { customers: data }),
-    onSuccess: (result: any) => {
-      queryClient.invalidateQueries({ queryKey: ['/api/customers'] });
-      toast({
-        title: 'Success',
-        description: `Imported ${result.imported} customers successfully`,
-      });
-      setIsImporting(false);
-    },
-    onError: (error: any) => {
-      toast({
-        title: 'Error',
-        description: error.message || 'Failed to import customers',
-        variant: 'destructive',
-      });
-      setIsImporting(false);
-    },
-  });
-
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileImport = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
-    setIsImporting(true);
-
     Papa.parse(file, {
       header: true,
-      skipEmptyLines: true,
       complete: (results) => {
-        const customers = results.data.map((row: any) => ({
-          firstName: row['First Name'] || '',
-          lastName: row['Last Name'] || '',
-          name: row['Full Name'] || row['First Name'] + ' ' + row['Last Name'] || '',
-          company: row['Company'] || '',
-          email: row['Email'] || '',
-          phone: row['Phone'] || null,
-          mobile: row['Mobile'] || null,
-          otherPhone: row['Other Phone'] || null,
-          homePhone: row['Home Phone'] || null,
-          fax: row['Fax'] || null,
-          title: row['Title'] || null,
-          department: row['Department'] || null,
-          address: row['Mailing Street'] || null,
-          otherAddress: row['Other Street'] || null,
-          city: row['Mailing City'] || null,
-          otherCity: row['Other City'] || null,
-          state: row['Mailing State'] || null,
-          otherState: row['Other State'] || null,
-          zipCode: row['Mailing Zip'] || null,
-          otherZipCode: row['Other Zip'] || null,
-          country: row['Mailing Country'] || null,
-          otherCountry: row['Other Country'] || null,
-          leadSource: row['Lead Source'] || null,
-          description: row['Description'] || null,
-        }));
+        const customerData = results.data.map((row: any) => ({
+          registrationType: row['Registration Type'],
+          companyName: row['Company Name'],
+          businessEntityType: row['Business Entity'],
+          contactName: row['Contact Name'],
+          contactNumber: row['Contact Number'],
+          email: row['Email'],
+          address: row['Address'],
+          city: row['City'],
+          state: row['State'],
+          pin: row['PIN'],
+          country: row['Country'] || 'India',
+          gstin: row['GSTIN'] || null,
+          pan: row['PAN'] || null,
+          bankName: row['Bank Name'] || null,
+          accountNumber: row['Account Number'] || null,
+          ifsc: row['IFSC'] || null,
+          micr: row['MICR'] || null,
+          msme: row['MSME'] || null,
+          turnover: row['Turnover'] || null,
+          businessCategory: row['Business Category'],
+          status: row['Status'] || 'Pending',
+          createdBy: user?.id,
+        })).filter((row: any) => row.companyName && row.email);
 
-        importMutation.mutate(customers);
+        if (customerData.length > 0) {
+          bulkImportMutation.mutate(customerData);
+        } else {
+          toast({ title: "Error", description: "No valid customer data found in CSV", variant: "destructive" });
+        }
       },
       error: () => {
-        toast({
-          title: 'Error',
-          description: 'Failed to parse CSV file',
-          variant: 'destructive',
-        });
-        setIsImporting(false);
+        toast({ title: "Error", description: "Failed to parse CSV file", variant: "destructive" });
       },
     });
 
@@ -458,76 +275,178 @@ export default function CustomersPage() {
   };
 
   return (
-    <div className="p-8 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold" data-testid="text-customers-title">Customers</h1>
-          <p className="text-muted-foreground">Manage customer relationships and contacts</p>
+          <h1 className="text-3xl font-bold font-serif" data-testid="text-customers-title">
+            Customer & Vendor Registration
+          </h1>
+          <p className="text-muted-foreground mt-2">Manage business registrations and compliance</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" onClick={downloadSampleCSV} data-testid="button-download-sample">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={handleDownloadSample} size="sm">
             <FileDown className="w-4 h-4 mr-2" />
-            Download Sample CSV
+            Sample CSV
           </Button>
-          <Button variant="outline" asChild data-testid="button-import">
-            <label className="cursor-pointer">
-              <Upload className="w-4 h-4 mr-2" />
-              {isImporting ? 'Importing...' : 'Import CSV'}
-              <input
-                type="file"
-                accept=".csv"
-                className="hidden"
-                onChange={handleFileUpload}
-                disabled={isImporting}
-              />
-            </label>
+          <Button variant="outline" onClick={() => fileInputRef.current?.click()} size="sm">
+            <Upload className="w-4 h-4 mr-2" />
+            Import CSV
           </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv"
+            onChange={handleFileImport}
+            className="hidden"
+          />
           {hasExportPermission && (
-            <Button variant="outline" onClick={handleExport} data-testid="button-export">
+            <Button variant="outline" onClick={handleExport} size="sm">
               <Download className="w-4 h-4 mr-2" />
               Export CSV
             </Button>
           )}
-          <Dialog open={isDialogOpen} onOpenChange={(open) => {
-            setIsDialogOpen(open);
-            if (!open) {
+          <Dialog open={open} onOpenChange={(isOpen) => {
+            setOpen(isOpen);
+            if (!isOpen) {
               setEditingCustomer(null);
               form.reset();
             }
           }}>
             <DialogTrigger asChild>
-              <Button data-testid="button-add-customer">
-                <Plus className="w-4 h-4 mr-2" />
-                Add Customer
+              <Button className="gap-2" data-testid="button-add-customer">
+                <Plus className="h-4 w-4" />
+                Register
               </Button>
             </DialogTrigger>
             <DialogContent className="max-w-2xl md:max-w-3xl lg:max-w-4xl">
               <DialogHeader>
-                <DialogTitle>{editingCustomer ? "Edit Customer" : "Create Contact"}</DialogTitle>
+                <DialogTitle>{editingCustomer ? "Edit Registration" : "New Business Registration"}</DialogTitle>
               </DialogHeader>
               <Form {...form}>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                  {/* Contact Information Section */}
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-semibold">Contact Information</h3>
-                    <div className="grid grid-cols-2 gap-4">
+                  <Tabs defaultValue="basic" className="w-full">
+                    <TabsList className="grid w-full grid-cols-4">
+                      <TabsTrigger value="basic">Basic Info</TabsTrigger>
+                      <TabsTrigger value="contact">Contact</TabsTrigger>
+                      <TabsTrigger value="compliance">Tax & Compliance</TabsTrigger>
+                      <TabsTrigger value="banking">Banking</TabsTrigger>
+                    </TabsList>
+
+                    <TabsContent value="basic" className="space-y-4 mt-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="registrationType"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Registration Type *</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {registrationTypes.map(type => (
+                                    <SelectItem key={type} value={type}>{type}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="businessEntityType"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Business Entity Type *</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {businessEntityTypes.map(type => (
+                                    <SelectItem key={type} value={type}>{type}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
                       <FormField
                         control={form.control}
-                        name="assignedTo"
+                        name="companyName"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Contact Owner</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value || ""}>
+                            <FormLabel>Company Name *</FormLabel>
+                            <FormControl>
+                              <Input {...field} placeholder="ABC Enterprises Pvt Ltd" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="businessCategory"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Business Category *</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {businessCategories.map(cat => (
+                                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="turnover"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Annual Turnover (₹)</FormLabel>
                               <FormControl>
-                                <SelectTrigger data-testid="select-owner">
-                                  <SelectValue placeholder="Select owner" />
+                                <Input {...field} value={field.value || ""} type="number" placeholder="5000000" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      <FormField
+                        control={form.control}
+                        name="status"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Status *</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue />
                                 </SelectTrigger>
                               </FormControl>
                               <SelectContent>
-                                {users?.map((user) => (
-                                  <SelectItem key={user.id} value={user.id}>
-                                    {user.name}
-                                  </SelectItem>
+                                {statuses.map(status => (
+                                  <SelectItem key={status} value={status}>{status}</SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
@@ -535,376 +454,179 @@ export default function CustomersPage() {
                           </FormItem>
                         )}
                       />
+                    </TabsContent>
 
-                      <FormField
-                        control={form.control}
-                        name="leadSource"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Lead Source</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value || ""}>
+                    <TabsContent value="contact" className="space-y-4 mt-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="contactName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Contact Person Name *</FormLabel>
                               <FormControl>
-                                <SelectTrigger data-testid="select-lead-source">
-                                  <SelectValue placeholder="Select source" />
-                                </SelectTrigger>
+                                <Input {...field} placeholder="John Doe" />
                               </FormControl>
-                              <SelectContent>
-                                {leadSources.map((source) => (
-                                  <SelectItem key={source} value={source}>
-                                    {source}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="contactNumber"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Contact Number *</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="+91 9876543210" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
 
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="firstName"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>First Name</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="John" data-testid="input-first-name" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="lastName"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Last Name</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="Doe" data-testid="input-last-name" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="accountName"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Account Name</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="Account" data-testid="input-account-name" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="vendorName"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Vendor Name</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="Vendor" data-testid="input-vendor-name" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
                       <FormField
                         control={form.control}
                         name="email"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Email</FormLabel>
+                            <FormLabel>Email *</FormLabel>
                             <FormControl>
-                              <Input {...field} type="email" placeholder="contact@company.com" data-testid="input-email" />
+                              <Input {...field} type="email" placeholder="contact@company.com" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
 
-                      <FormField
-                        control={form.control}
-                        name="title"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Title</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="Manager" data-testid="input-title" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="phone"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Phone</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="+1 234 567 8900" data-testid="input-phone" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="department"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Department</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="Sales" data-testid="input-department" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="otherPhone"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Other Phone</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="+1 234 567 8901" data-testid="input-other-phone" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="homePhone"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Home Phone</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="+1 234 567 8902" data-testid="input-home-phone" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="mobile"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Mobile</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="+1 234 567 8903" data-testid="input-mobile" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="fax"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Fax</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="+1 234 567 8904" data-testid="input-fax" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="assistant"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Assistant</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="Assistant name" data-testid="input-assistant" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="dateOfBirth"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Date of Birth</FormLabel>
-                            <FormControl>
-                              <Input
-                                type="date"
-                                {...field}
-                                value={field.value || ""}
-                                onChange={(e) => field.onChange(e.target.value || undefined)}
-                                data-testid="input-dob"
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="company"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Company</FormLabel>
-                            <FormControl>
-                              <Input {...field} placeholder="Acme Corp" data-testid="input-company" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="emailOptOut"
-                        render={({ field }) => (
-                          <FormItem className="flex items-center gap-2 space-y-0 pt-8">
-                            <FormControl>
-                              <Checkbox
-                                checked={field.value || false}
-                                onCheckedChange={field.onChange}
-                                data-testid="checkbox-email-opt-out"
-                              />
-                            </FormControl>
-                            <FormLabel className="!mt-0">Email Opt Out</FormLabel>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="skypeId"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Skype ID</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="skype.username" data-testid="input-skype" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="secondaryEmail"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Secondary Email</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} type="email" placeholder="secondary@company.com" data-testid="input-secondary-email" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="twitter"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Twitter</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="@username" data-testid="input-twitter" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="reportingTo"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Reporting To</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value || ""}>
-                              <FormControl>
-                                <SelectTrigger data-testid="select-reporting-to">
-                                  <SelectValue placeholder="Select manager" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {users?.map((user) => (
-                                  <SelectItem key={user.id} value={user.id}>
-                                    {user.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                  </div>
-
-                  <Separator />
-
-                  {/* Address Information Section */}
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-semibold">Address Information</h3>
-                      <Button type="button" variant="outline" size="sm" onClick={copyAddress} data-testid="button-copy-address">
-                        <Copy className="w-4 h-4 mr-2" />
-                        Copy Address
-                      </Button>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
                       <FormField
                         control={form.control}
                         name="address"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Mailing Street</FormLabel>
+                            <FormLabel>Address *</FormLabel>
                             <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="123 Main St" data-testid="input-address" />
+                              <Input {...field} placeholder="123, Main Street, Area" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="city"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>City *</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="Mumbai" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="state"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>State *</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="Maharashtra" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="pin"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>PIN Code *</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="400001" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="country"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Country *</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="India" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </TabsContent>
+
+                    <TabsContent value="compliance" className="space-y-4 mt-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="gstin"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>GSTIN</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="27AABCU9603R1ZX" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="pan"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>PAN</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="AABCU9603R" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      <FormField
+                        control={form.control}
+                        name="msme"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>MSME Registration</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="UDYAM-MH-00-0012345" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </TabsContent>
+
+                    <TabsContent value="banking" className="space-y-4 mt-4">
+                      <FormField
+                        control={form.control}
+                        name="bankName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Bank Name</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="HDFC Bank" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -913,175 +635,55 @@ export default function CustomersPage() {
 
                       <FormField
                         control={form.control}
-                        name="otherAddress"
+                        name="accountNumber"
                         render={({ field }) => (
                           <FormItem>
-                            <FormLabel>Other Street</FormLabel>
+                            <FormLabel>Account Number</FormLabel>
                             <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="456 Other St" data-testid="input-other-address" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="city"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Mailing City</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="New York" data-testid="input-city" />
+                              <Input {...field} value={field.value || ""} placeholder="50100123456789" />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
                         )}
                       />
 
-                      <FormField
-                        control={form.control}
-                        name="otherCity"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Other City</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="Los Angeles" data-testid="input-other-city" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="ifsc"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>IFSC Code</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="HDFC0001234" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="micr"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>MICR Code</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="400240002" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </TabsContent>
+                  </Tabs>
 
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="state"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Mailing State</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="NY" data-testid="input-state" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="otherState"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Other State</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="CA" data-testid="input-other-state" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="zipCode"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Mailing Zip</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="10001" data-testid="input-zip" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="otherZipCode"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Other Zip</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="90001" data-testid="input-other-zip" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={form.control}
-                        name="country"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Mailing Country</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="USA" data-testid="input-country" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-
-                      <FormField
-                        control={form.control}
-                        name="otherCountry"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Other Country</FormLabel>
-                            <FormControl>
-                              <Input {...field} value={field.value || ""} placeholder="USA" data-testid="input-other-country" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                  </div>
-
-                  <Separator />
-
-                  {/* Description Information Section */}
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-semibold">Description Information</h3>
-                    <FormField
-                      control={form.control}
-                      name="description"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Description</FormLabel>
-                          <FormControl>
-                            <Textarea {...field} value={field.value || ""} rows={4} placeholder="Additional notes..." data-testid="textarea-description" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
-
-                  <div className="flex justify-end gap-2 pt-4">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setIsDialogOpen(false)}
-                      data-testid="button-cancel"
-                    >
+                  <div className="flex justify-end gap-2 pt-4 border-t">
+                    <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                       Cancel
                     </Button>
-                    <Button
-                      type="submit"
-                      disabled={createMutation.isPending || updateMutation.isPending}
-                      data-testid="button-submit"
-                    >
-                      {(createMutation.isPending || updateMutation.isPending) ? "Saving..." : editingCustomer ? "Update" : "Save"}
+                    <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+                      {editingCustomer ? "Update" : "Register"}
                     </Button>
                   </div>
                 </form>
@@ -1091,79 +693,103 @@ export default function CustomersPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {customers?.map((customer) => (
-          <Card key={customer.id} className="hover-elevate" data-testid={`card-customer-${customer.id}`}>
-            <CardHeader className="flex flex-row items-center justify-between gap-1 space-y-0">
-              <CardTitle className="text-lg" data-testid={`text-customer-name-${customer.id}`}>{customer.name}</CardTitle>
-              {currentUser?.role === "Admin" && (
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleEdit(customer)}
-                    data-testid={`button-edit-${customer.id}`}
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => deleteMutation.mutate(customer.id)}
-                    data-testid={`button-delete-${customer.id}`}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </Button>
+      {isLoading ? (
+        <div className="text-center py-12 text-muted-foreground">Loading customers...</div>
+      ) : customers?.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            <Building2 className="w-16 h-16 mx-auto mb-4 opacity-20" />
+            <p>No customers registered yet</p>
+            <p className="text-sm mt-2">Click "Register" to add your first customer</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {customers?.map((customer) => (
+            <Card key={customer.id} className="hover-elevate" data-testid={`customer-card-${customer.id}`}>
+              <CardHeader className="pb-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex-1 min-w-0">
+                    <CardTitle className="text-lg truncate" data-testid={`text-customer-name-${customer.id}`}>
+                      {customer.companyName}
+                    </CardTitle>
+                    <div className="flex items-center gap-2 mt-2">
+                      <Badge variant="outline">{customer.registrationType}</Badge>
+                      <Badge variant={customer.status === "Active" ? "default" : "secondary"}>
+                        {customer.status}
+                      </Badge>
+                    </div>
+                  </div>
+                  {user?.role === "Admin" && (
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleEdit(customer)}
+                        data-testid={`button-edit-${customer.id}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => handleDelete(customer.id, customer.companyName)}
+                        data-testid={`button-delete-${customer.id}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
-              )}
-            </CardHeader>
-            <CardContent className="space-y-2">
-              <div className="flex items-center gap-2 text-sm">
-                <Building2 className="w-4 h-4 text-muted-foreground" />
-                <span data-testid={`text-company-${customer.id}`}>{customer.company}</span>
-              </div>
-              <div className="flex items-center gap-2 text-sm">
-                <Mail className="w-4 h-4 text-muted-foreground" />
-                <span className="truncate" data-testid={`text-email-${customer.id}`}>{customer.email}</span>
-              </div>
-              {customer.phone && (
-                <div className="flex items-center gap-2 text-sm">
-                  <Phone className="w-4 h-4 text-muted-foreground" />
-                  <span data-testid={`text-phone-${customer.id}`}>{customer.phone}</span>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <div className="flex items-start gap-2">
+                  <Building2 className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium">{customer.businessEntityType}</p>
+                    <p className="text-muted-foreground">{customer.businessCategory}</p>
+                  </div>
                 </div>
-              )}
-              {customer.mobile && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  Mobile: {customer.mobile}
+                <div className="flex items-start gap-2">
+                  <Phone className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium truncate">{customer.contactName}</p>
+                    <p className="text-muted-foreground">{customer.contactNumber}</p>
+                  </div>
                 </div>
-              )}
-              {customer.city && customer.country && (
-                <div className="flex items-center gap-2 text-sm">
-                  <MapPin className="w-4 h-4 text-muted-foreground" />
-                  <span data-testid={`text-location-${customer.id}`}>{customer.city}, {customer.country}</span>
+                <div className="flex items-start gap-2">
+                  <Mail className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                  <p className="truncate text-muted-foreground">{customer.email}</p>
                 </div>
-              )}
-              {customer.title && (
-                <div className="text-sm text-muted-foreground">
-                  {customer.title} {customer.department && `- ${customer.department}`}
+                <div className="flex items-start gap-2">
+                  <MapPin className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                  <p className="text-muted-foreground line-clamp-2">
+                    {customer.city}, {customer.state} - {customer.pin}
+                  </p>
                 </div>
-              )}
-              {customer.assignedTo && (
-                <div className="text-sm text-muted-foreground mt-2 pt-2 border-t">
-                  Assigned to: {userMap.get(customer.assignedTo)}
-                </div>
-              )}
-              <SupportHistoryDialog customer={customer} users={users} />
-            </CardContent>
-          </Card>
-        ))}
-
-        {(!customers || customers.length === 0) && (
-          <div className="col-span-full text-center py-12 text-muted-foreground">
-            No customers found. Add a customer to get started.
-          </div>
-        )}
-      </div>
+                {customer.gstin && (
+                  <div className="flex items-start gap-2">
+                    <FileText className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-muted-foreground">GSTIN</p>
+                      <p className="font-mono text-xs">{customer.gstin}</p>
+                    </div>
+                  </div>
+                )}
+                {customer.turnover && (
+                  <div className="flex items-start gap-2">
+                    <DollarSign className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-muted-foreground">Annual Turnover</p>
+                      <p className="font-semibold">₹{Number(customer.turnover).toLocaleString('en-IN')}</p>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

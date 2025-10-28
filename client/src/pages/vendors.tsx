@@ -1,74 +1,81 @@
-import { useState, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Pencil, Trash2, Upload, Download, Building2, Mail, Phone } from "lucide-react";
-import Papa from "papaparse";
-import { Button } from "@/components/ui/button";
+import { useState, useRef } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from "@/components/ui/form";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertVendorSchema, type Vendor, type User } from "@shared/schema";
+import { insertVendorSchema, type Vendor } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Plus, Pencil, Trash2, Building2, Mail, Phone, MapPin, Download, Upload, FileDown, DollarSign, FileText } from "lucide-react";
 import { exportToCSV } from "@/lib/csvExport";
 import { canUserExport } from "@/lib/exportPermissions";
+import { useAuth } from "@/lib/auth";
+import Papa from "papaparse";
+
+const registrationTypes = ["Vendor", "Supplier", "Contractor", "Service Provider"];
+const businessEntityTypes = ["Proprietorship", "Partnership", "Private Limited", "Public Limited", "LLP", "NGO", "Government"];
+const businessCategories = ["IT Services", "Manufacturing", "Trading", "Retail", "Wholesale", "Consulting", "Construction", "Healthcare", "Education", "Other"];
+const statuses = ["Pending", "Active", "Inactive", "Suspended"];
 
 export default function Vendors() {
   const [open, setOpen] = useState(false);
   const [editingVendor, setEditingVendor] = useState<Vendor | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const { user } = useAuth();
+  const hasExportPermission = canUserExport(user);
 
   const { data: vendors, isLoading } = useQuery<Vendor[]>({
     queryKey: ["/api/vendors"],
   });
 
-  const { data: currentUser } = useQuery<User>({
-    queryKey: ["/api/user"],
-  });
-
-  const hasExportPermission = canUserExport(currentUser);
-
   const form = useForm({
     resolver: zodResolver(insertVendorSchema),
     defaultValues: {
-      name: "",
-      contactPerson: "",
-      email: "",
-      phone: "",
+      registrationType: "Vendor",
+      companyName: "",
+      businessEntityType: undefined,
       address: "",
-      category: "",
-      paymentTerms: "",
+      city: "",
+      state: "",
+      pin: "",
+      country: "India",
+      contactName: "",
+      contactNumber: "",
+      email: "",
+      gstin: "",
+      pan: "",
+      bankName: "",
+      accountNumber: "",
+      ifsc: "",
+      micr: "",
+      msme: "",
+      turnover: "",
+      businessCategory: undefined,
+      status: "Pending",
+      createdBy: undefined,
+      verifiedBy: undefined,
+      verifiedAt: undefined,
     },
   });
 
   const createMutation = useMutation({
-    mutationFn: (data: any) => apiRequest("POST", "/api/vendors", data),
+    mutationFn: (data: any) => apiRequest("POST", "/api/vendors", { ...data, createdBy: user?.id }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/vendors"] });
-      toast({ title: "Success", description: "Vendor added successfully" });
+      toast({ title: "Success", description: "Vendor registered successfully" });
       setOpen(false);
       form.reset();
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to add vendor", variant: "destructive" });
+      toast({ title: "Error", description: "Failed to register customer", variant: "destructive" });
     },
   });
 
@@ -83,7 +90,7 @@ export default function Vendors() {
       form.reset();
     },
     onError: () => {
-      toast({ title: "Error", description: "Failed to update vendor", variant: "destructive" });
+      toast({ title: "Error", description: "Failed to update customer", variant: "destructive" });
     },
   });
 
@@ -91,7 +98,10 @@ export default function Vendors() {
     mutationFn: (id: string) => apiRequest("DELETE", `/api/vendors/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/vendors"] });
-      toast({ title: "Success", description: "Vendor deleted" });
+      toast({ title: "Success", description: "Vendor deleted successfully" });
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to delete customer", variant: "destructive" });
     },
   });
 
@@ -100,10 +110,9 @@ export default function Vendors() {
     onSuccess: (response: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/vendors"] });
       const successCount = response?.success ?? 0;
-      const failedCount = response?.failed ?? 0;
-      toast({ 
-        title: "Import Complete", 
-        description: `Successfully imported ${successCount} vendors. Failed: ${failedCount}` 
+      toast({
+        title: "Import Complete",
+        description: `Successfully imported ${successCount} customer(s)`,
       });
       if (response?.errors && response.errors.length > 0) {
         console.error("Import errors:", response.errors);
@@ -114,20 +123,6 @@ export default function Vendors() {
     },
   });
 
-  const handleEdit = (vendor: Vendor) => {
-    setEditingVendor(vendor);
-    form.reset({
-      name: vendor.name || "",
-      contactPerson: vendor.contactPerson || "",
-      email: vendor.email || "",
-      phone: vendor.phone || "",
-      address: vendor.address || "",
-      category: vendor.category || "",
-      paymentTerms: vendor.paymentTerms || "",
-    });
-    setOpen(true);
-  };
-
   const onSubmit = (data: any) => {
     if (editingVendor) {
       updateMutation.mutate({ id: editingVendor.id, data });
@@ -136,286 +131,559 @@ export default function Vendors() {
     }
   };
 
+  const handleEdit = (customer: Vendor) => {
+    setEditingVendor(customer);
+    form.reset({
+      registrationType: customer.registrationType as any,
+      companyName: customer.companyName,
+      businessEntityType: customer.businessEntityType as any,
+      address: customer.address,
+      city: customer.city,
+      state: customer.state,
+      pin: customer.pin,
+      country: customer.country,
+      contactName: customer.contactName,
+      contactNumber: customer.contactNumber,
+      email: customer.email,
+      gstin: customer.gstin || "",
+      pan: customer.pan || "",
+      bankName: customer.bankName || "",
+      accountNumber: customer.accountNumber || "",
+      ifsc: customer.ifsc || "",
+      micr: customer.micr || "",
+      msme: customer.msme || "",
+      turnover: customer.turnover ? String(customer.turnover) : "",
+      businessCategory: customer.businessCategory as any,
+      status: customer.status as any,
+      createdBy: customer.createdBy || undefined,
+      verifiedBy: customer.verifiedBy || undefined,
+      verifiedAt: customer.verifiedAt || undefined,
+    });
+    setOpen(true);
+  };
+
+  const handleDelete = (id: string, companyName: string) => {
+    if (confirm(`Are you sure you want to delete "${companyName}"?`)) {
+      deleteMutation.mutate(id);
+    }
+  };
+
+  const handleExport = () => {
+    if (!vendors || vendors.length === 0) {
+      toast({ title: "No data", description: "No vendors to export", variant: "destructive" });
+      return;
+    }
+
+    const exportData = vendors.map(c => ({
+      'Registration Type': c.registrationType,
+      'Company Name': c.companyName,
+      'Business Entity': c.businessEntityType,
+      'Contact Name': c.contactName,
+      'Contact Number': c.contactNumber,
+      'Email': c.email,
+      'Address': c.address,
+      'City': c.city,
+      'State': c.state,
+      'PIN': c.pin,
+      'Country': c.country,
+      'GSTIN': c.gstin || '',
+      'PAN': c.pan || '',
+      'Bank Name': c.bankName || '',
+      'Account Number': c.accountNumber || '',
+      'IFSC': c.ifsc || '',
+      'MICR': c.micr || '',
+      'MSME': c.msme || '',
+      'Turnover': c.turnover || '',
+      'Business Category': c.businessCategory,
+      'Status': c.status,
+    }));
+
+    exportToCSV(exportData, 'vendors');
+  };
+
   const handleDownloadSample = () => {
-    const sampleData = [
-      {
-        name: "Tech Solutions Ltd",
-        contactPerson: "John Doe",
-        email: "john@techsolutions.com",
-        phone: "9876543210",
-        address: "123 Business Park, Mumbai",
-        category: "IT Hardware",
-        paymentTerms: "Net 30"
-      },
-      {
-        name: "Software Systems Inc",
-        contactPerson: "Jane Smith",
-        email: "jane@softwaresystems.com",
-        phone: "9876543211",
-        address: "456 Tech Hub, Bangalore",
-        category: "Software",
-        paymentTerms: "Net 45"
-      }
-    ];
-
-    const csv = Papa.unparse(sampleData);
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "vendors_sample.csv";
-    link.click();
-    URL.revokeObjectURL(url);
+    const sampleData = [{
+      'Registration Type': 'Vendor',
+      'Company Name': 'Sample Corp',
+      'Business Entity': 'Private Limited',
+      'Contact Name': 'John Doe',
+      'Contact Number': '+91 9876543210',
+      'Email': 'contact@sample.com',
+      'Address': '123 Main Street',
+      'City': 'Mumbai',
+      'State': 'Maharashtra',
+      'PIN': '400001',
+      'Country': 'India',
+      'GSTIN': '27AABCU9603R1ZX',
+      'PAN': 'AABCU9603R',
+      'Bank Name': 'HDFC Bank',
+      'Account Number': '50100123456789',
+      'IFSC': 'HDFC0001234',
+      'MICR': '400240002',
+      'MSME': 'UDYAM-MH-00-0012345',
+      'Turnover': '5000000',
+      'Business Category': 'IT Services',
+      'Status': 'Active',
+    }];
+    exportToCSV(sampleData, 'customer_sample_template');
   };
 
-  const handleImport = () => {
-    fileInputRef.current?.click();
-  };
-
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileImport = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
 
     Papa.parse(file, {
       header: true,
-      skipEmptyLines: true,
       complete: (results) => {
-        const vendorsData = results.data.map((row: any) => ({
-          name: row.name || row.Name || "",
-          contactPerson: row.contactPerson || row.ContactPerson || row['Contact Person'] || "",
-          email: row.email || row.Email || "",
-          phone: row.phone || row.Phone || "",
-          address: row.address || row.Address || "",
-          category: row.category || row.Category || "",
-          paymentTerms: row.paymentTerms || row.PaymentTerms || row['Payment Terms'] || ""
-        }));
+        const customerData = results.data.map((row: any) => ({
+          registrationType: row['Registration Type'],
+          companyName: row['Company Name'],
+          businessEntityType: row['Business Entity'],
+          contactName: row['Contact Name'],
+          contactNumber: row['Contact Number'],
+          email: row['Email'],
+          address: row['Address'],
+          city: row['City'],
+          state: row['State'],
+          pin: row['PIN'],
+          country: row['Country'] || 'India',
+          gstin: row['GSTIN'] || null,
+          pan: row['PAN'] || null,
+          bankName: row['Bank Name'] || null,
+          accountNumber: row['Account Number'] || null,
+          ifsc: row['IFSC'] || null,
+          micr: row['MICR'] || null,
+          msme: row['MSME'] || null,
+          turnover: row['Turnover'] || null,
+          businessCategory: row['Business Category'],
+          status: row['Status'] || 'Pending',
+          createdBy: user?.id,
+        })).filter((row: any) => row.companyName && row.email);
 
-        bulkImportMutation.mutate(vendorsData);
+        if (customerData.length > 0) {
+          bulkImportMutation.mutate(customerData);
+        } else {
+          toast({ title: "Error", description: "No valid customer data found in CSV", variant: "destructive" });
+        }
       },
       error: () => {
         toast({ title: "Error", description: "Failed to parse CSV file", variant: "destructive" });
-      }
+      },
     });
 
-    event.target.value = "";
+    event.target.value = '';
   };
-
-  const handleExport = () => {
-    if (!vendors || vendors.length === 0) {
-      toast({ title: "No Data", description: "No vendors to export", variant: "destructive" });
-      return;
-    }
-
-    const exportData = vendors.map(v => ({
-      name: v.name,
-      contactPerson: v.contactPerson,
-      email: v.email,
-      phone: v.phone || "",
-      address: v.address || "",
-      category: v.category,
-      paymentTerms: v.paymentTerms || ""
-    }));
-
-    exportToCSV(exportData, "vendors");
-  };
-
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <div className="flex justify-between items-center">
-          <div>
-            <Skeleton className="h-10 w-64" />
-            <Skeleton className="h-4 w-96 mt-2" />
-          </div>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-48" />
-          ))}
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center flex-wrap gap-4">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-primary/60 bg-clip-text text-transparent">
-            Vendors
+          <h1 className="text-3xl font-bold font-serif" data-testid="text-vendors-title">
+            Vendor & Vendor Registration
           </h1>
-          <p className="text-muted-foreground mt-1">Manage your vendor relationships</p>
+          <p className="text-muted-foreground mt-2">Manage business registrations and compliance</p>
         </div>
-
-        <div className="flex gap-2 flex-wrap">
-          <Button
-            variant="outline"
-            onClick={handleDownloadSample}
-            data-testid="button-download-sample"
-          >
-            <Download className="h-4 w-4 mr-2" />
-            Download Sample CSV
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={handleDownloadSample} size="sm">
+            <FileDown className="w-4 h-4 mr-2" />
+            Sample CSV
           </Button>
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileChange}
-            accept=".csv"
-            className="hidden"
-          />
-          <Button
-            variant="outline"
-            onClick={handleImport}
-            disabled={bulkImportMutation.isPending}
-            data-testid="button-import-csv"
-          >
-            <Upload className="h-4 w-4 mr-2" />
+          <Button variant="outline" onClick={() => fileInputRef.current?.click()} size="sm">
+            <Upload className="w-4 h-4 mr-2" />
             Import CSV
           </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".csv"
+            onChange={handleFileImport}
+            className="hidden"
+          />
           {hasExportPermission && (
-            <Button
-              variant="outline"
-              onClick={handleExport}
-              data-testid="button-export-csv"
-            >
-              <Download className="h-4 w-4 mr-2" />
+            <Button variant="outline" onClick={handleExport} size="sm">
+              <Download className="w-4 h-4 mr-2" />
               Export CSV
             </Button>
           )}
-          <Dialog open={open} onOpenChange={(open) => {
-            setOpen(open);
-            if (!open) {
+          <Dialog open={open} onOpenChange={(isOpen) => {
+            setOpen(isOpen);
+            if (!isOpen) {
               setEditingVendor(null);
               form.reset();
             }
           }}>
             <DialogTrigger asChild>
-              <Button data-testid="button-add-vendor">
-                <Plus className="h-4 w-4 mr-2" />
-                Add Vendor
+              <Button className="gap-2" data-testid="button-add-customer">
+                <Plus className="h-4 w-4" />
+                Register
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-xl md:max-w-2xl">
+            <DialogContent className="max-w-2xl md:max-w-3xl lg:max-w-4xl">
               <DialogHeader>
-                <DialogTitle>{editingVendor ? "Edit Vendor" : "Add New Vendor"}</DialogTitle>
+                <DialogTitle>{editingVendor ? "Edit Registration" : "New Business Registration"}</DialogTitle>
               </DialogHeader>
               <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-4">
-                    <FormField
-                      control={form.control}
-                      name="name"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Vendor Name *</FormLabel>
-                          <FormControl>
-                            <Input {...field} data-testid="input-name" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                  <Tabs defaultValue="basic" className="w-full">
+                    <TabsList className="grid w-full grid-cols-4">
+                      <TabsTrigger value="basic">Basic Info</TabsTrigger>
+                      <TabsTrigger value="contact">Contact</TabsTrigger>
+                      <TabsTrigger value="compliance">Tax & Compliance</TabsTrigger>
+                      <TabsTrigger value="banking">Banking</TabsTrigger>
+                    </TabsList>
 
-                    <FormField
-                      control={form.control}
-                      name="contactPerson"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Contact Person *</FormLabel>
-                          <FormControl>
-                            <Input {...field} data-testid="input-contact-person" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                    <TabsContent value="basic" className="space-y-4 mt-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="registrationType"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Registration Type *</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {registrationTypes.map(type => (
+                                    <SelectItem key={type} value={type}>{type}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="businessEntityType"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Business Entity Type *</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {businessEntityTypes.map(type => (
+                                    <SelectItem key={type} value={type}>{type}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
 
-                    <FormField
-                      control={form.control}
-                      name="email"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Email *</FormLabel>
-                          <FormControl>
-                            <Input type="email" {...field} data-testid="input-email" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                      <FormField
+                        control={form.control}
+                        name="companyName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Company Name *</FormLabel>
+                            <FormControl>
+                              <Input {...field} placeholder="ABC Enterprises Pvt Ltd" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
 
-                    <FormField
-                      control={form.control}
-                      name="phone"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Phone</FormLabel>
-                          <FormControl>
-                            <Input {...field} data-testid="input-phone" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="businessCategory"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Business Category *</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {businessCategories.map(cat => (
+                                    <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="turnover"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Annual Turnover (₹)</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} type="number" placeholder="5000000" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
 
-                    <FormField
-                      control={form.control}
-                      name="category"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Category *</FormLabel>
-                          <FormControl>
-                            <Input {...field} data-testid="input-category" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
+                      <FormField
+                        control={form.control}
+                        name="status"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Status *</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {statuses.map(status => (
+                                  <SelectItem key={status} value={status}>{status}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </TabsContent>
 
-                    <FormField
-                      control={form.control}
-                      name="paymentTerms"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel>Payment Terms</FormLabel>
-                          <FormControl>
-                            <Input {...field} placeholder="e.g., Net 30" data-testid="input-payment-terms" />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  </div>
+                    <TabsContent value="contact" className="space-y-4 mt-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="contactName"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Contact Person Name *</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="John Doe" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="contactNumber"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Contact Number *</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="+91 9876543210" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
 
-                  <FormField
-                    control={form.control}
-                    name="address"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Address</FormLabel>
-                        <FormControl>
-                          <Textarea {...field} rows={2} data-testid="input-address" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                      <FormField
+                        control={form.control}
+                        name="email"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Email *</FormLabel>
+                            <FormControl>
+                              <Input {...field} type="email" placeholder="contact@company.com" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
 
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setOpen(false)}
-                      data-testid="button-cancel"
-                    >
+                      <FormField
+                        control={form.control}
+                        name="address"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Address *</FormLabel>
+                            <FormControl>
+                              <Input {...field} placeholder="123, Main Street, Area" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="city"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>City *</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="Mumbai" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="state"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>State *</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="Maharashtra" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="pin"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>PIN Code *</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="400001" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="country"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Country *</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="India" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </TabsContent>
+
+                    <TabsContent value="compliance" className="space-y-4 mt-4">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="gstin"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>GSTIN</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="27AABCU9603R1ZX" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="pan"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>PAN</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="AABCU9603R" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+
+                      <FormField
+                        control={form.control}
+                        name="msme"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>MSME Registration</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="UDYAM-MH-00-0012345" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </TabsContent>
+
+                    <TabsContent value="banking" className="space-y-4 mt-4">
+                      <FormField
+                        control={form.control}
+                        name="bankName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Bank Name</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="HDFC Bank" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="accountNumber"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Account Number</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="50100123456789" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="ifsc"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>IFSC Code</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="HDFC0001234" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="micr"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>MICR Code</FormLabel>
+                              <FormControl>
+                                <Input {...field} value={field.value || ""} placeholder="400240002" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
+                    </TabsContent>
+                  </Tabs>
+
+                  <div className="flex justify-end gap-2 pt-4 border-t">
+                    <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                       Cancel
                     </Button>
-                    <Button 
-                      type="submit" 
-                      disabled={createMutation.isPending || updateMutation.isPending}
-                      data-testid="button-submit"
-                    >
-                      {(createMutation.isPending || updateMutation.isPending) ? "Saving..." : editingVendor ? "Update" : "Add Vendor"}
+                    <Button type="submit" disabled={createMutation.isPending || updateMutation.isPending}>
+                      {editingVendor ? "Update" : "Register"}
                     </Button>
                   </div>
                 </form>
@@ -425,85 +693,103 @@ export default function Vendors() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {vendors && vendors.length > 0 ? (
-          vendors.map((vendor) => (
-            <Card key={vendor.id} className="hover-elevate" data-testid={`card-vendor-${vendor.id}`}>
+      {isLoading ? (
+        <div className="text-center py-12 text-muted-foreground">Loading vendors...</div>
+      ) : vendors?.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center text-muted-foreground">
+            <Building2 className="w-16 h-16 mx-auto mb-4 opacity-20" />
+            <p>No vendors registered yet</p>
+            <p className="text-sm mt-2">Click "Register" to add your first customer</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {vendors?.map((customer) => (
+            <Card key={customer.id} className="hover-elevate" data-testid={`customer-card-${customer.id}`}>
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Building2 className="h-5 w-5 text-primary" />
-                    <CardTitle className="text-lg" data-testid={`text-name-${vendor.id}`}>
-                      {vendor.name}
+                  <div className="flex-1 min-w-0">
+                    <CardTitle className="text-lg truncate" data-testid={`text-customer-name-${customer.id}`}>
+                      {customer.companyName}
                     </CardTitle>
+                    <div className="flex items-center gap-2 mt-2">
+                      <Badge variant="outline">{customer.registrationType}</Badge>
+                      <Badge variant={customer.status === "Active" ? "default" : "secondary"}>
+                        {customer.status}
+                      </Badge>
+                    </div>
                   </div>
-                  {currentUser?.role === "Admin" && (
+                  {user?.role === "Admin" && (
                     <div className="flex gap-2">
                       <Button
-                        variant="outline"
                         size="sm"
-                        onClick={() => handleEdit(vendor)}
-                        data-testid={`button-edit-${vendor.id}`}
+                        variant="outline"
+                        onClick={() => handleEdit(customer)}
+                        data-testid={`button-edit-${customer.id}`}
                       >
-                        <Pencil className="w-4 h-4" />
+                        <Pencil className="h-4 w-4" />
                       </Button>
                       <Button
-                        variant="outline"
                         size="sm"
-                        onClick={() => deleteMutation.mutate(vendor.id)}
-                        data-testid={`button-delete-${vendor.id}`}
+                        variant="destructive"
+                        onClick={() => handleDelete(customer.id, customer.companyName)}
+                        data-testid={`button-delete-${customer.id}`}
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
                   )}
                 </div>
               </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-sm">
-                    <Mail className="h-4 w-4 text-muted-foreground" />
-                    <span data-testid={`text-email-${vendor.id}`}>{vendor.email}</span>
+              <CardContent className="space-y-3 text-sm">
+                <div className="flex items-start gap-2">
+                  <Building2 className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium">{customer.businessEntityType}</p>
+                    <p className="text-muted-foreground">{customer.businessCategory}</p>
                   </div>
-                  {vendor.phone && (
-                    <div className="flex items-center gap-2 text-sm">
-                      <Phone className="h-4 w-4 text-muted-foreground" />
-                      <span data-testid={`text-phone-${vendor.id}`}>{vendor.phone}</span>
-                    </div>
-                  )}
                 </div>
-                <div className="space-y-1 text-sm pt-2 border-t">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Contact:</span>
-                    <span className="font-medium" data-testid={`text-contact-person-${vendor.id}`}>
-                      {vendor.contactPerson}
-                    </span>
+                <div className="flex items-start gap-2">
+                  <Phone className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium truncate">{customer.contactName}</p>
+                    <p className="text-muted-foreground">{customer.contactNumber}</p>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Category:</span>
-                    <span className="font-medium" data-testid={`text-category-${vendor.id}`}>
-                      {vendor.category}
-                    </span>
-                  </div>
-                  {vendor.paymentTerms && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Payment:</span>
-                      <span data-testid={`text-payment-terms-${vendor.id}`}>
-                        {vendor.paymentTerms}
-                      </span>
-                    </div>
-                  )}
                 </div>
+                <div className="flex items-start gap-2">
+                  <Mail className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                  <p className="truncate text-muted-foreground">{customer.email}</p>
+                </div>
+                <div className="flex items-start gap-2">
+                  <MapPin className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                  <p className="text-muted-foreground line-clamp-2">
+                    {customer.city}, {customer.state} - {customer.pin}
+                  </p>
+                </div>
+                {customer.gstin && (
+                  <div className="flex items-start gap-2">
+                    <FileText className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-muted-foreground">GSTIN</p>
+                      <p className="font-mono text-xs">{customer.gstin}</p>
+                    </div>
+                  </div>
+                )}
+                {customer.turnover && (
+                  <div className="flex items-start gap-2">
+                    <DollarSign className="w-4 h-4 mt-0.5 text-muted-foreground shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-muted-foreground">Annual Turnover</p>
+                      <p className="font-semibold">₹{Number(customer.turnover).toLocaleString('en-IN')}</p>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
-          ))
-        ) : (
-          <div className="col-span-full text-center py-12">
-            <Building2 className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-            <p className="text-muted-foreground">No vendors found. Add your first vendor or import from CSV.</p>
-          </div>
-        )}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
