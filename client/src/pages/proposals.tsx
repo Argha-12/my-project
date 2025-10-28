@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -59,7 +59,6 @@ export default function Proposals() {
   const [open, setOpen] = useState(false);
   const [editingProposal, setEditingProposal] = useState<(Proposal & { lineItems?: ProposalLineItem[] }) | null>(null);
   const [lineItems, setLineItems] = useState<LineItem[]>([{ partNo: "", item: "", unitPrice: "", qty: "", total: 0 }]);
-  const containerRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -272,20 +271,215 @@ export default function Proposals() {
   };
 
   async function exportToPDF() {
-    const { default: jsPDF } = await import("jspdf");
-    const html2canvas = (await import("html2canvas")).default;
-
-    const node = containerRef.current;
-    if (!node) return;
-
-    const canvas = await html2canvas(node, { scale: 2 });
-    const imgData = canvas.toDataURL("image/png");
-    const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
-
-    const pdfWidth = pdf.internal.pageSize.getWidth();
-    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-    pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
-    pdf.save(`${form.watch("proposalNo") || "proposal"}.pdf`);
+    try {
+      const { default: jsPDF } = await import("jspdf");
+      
+      const formData = form.getValues();
+      const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+      
+      let yPos = 40;
+      const leftMargin = 40;
+      const rightMargin = 555;
+      const pageWidth = 595;
+      
+      // Header - Company Name
+      pdf.setFontSize(20);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("EcoSmartCRM", leftMargin, yPos);
+      yPos += 10;
+      
+      pdf.setFontSize(10);
+      pdf.setFont("helvetica", "normal");
+      pdf.text("IT System Integrator", leftMargin, yPos);
+      yPos += 30;
+      
+      // Proposal Title
+      pdf.setFontSize(16);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("PROPOSAL", leftMargin, yPos);
+      yPos += 25;
+      
+      // Proposal Number and Date
+      pdf.setFontSize(10);
+      pdf.setFont("helvetica", "normal");
+      pdf.text(`Proposal No: ${formData.proposalNo}`, leftMargin, yPos);
+      pdf.text(`Date: ${format(new Date(formData.proposalDate), "dd MMM yyyy")}`, rightMargin - 100, yPos, { align: "right" });
+      yPos += 25;
+      
+      // Client Information
+      pdf.setFontSize(12);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("To:", leftMargin, yPos);
+      yPos += 15;
+      
+      pdf.setFontSize(10);
+      pdf.setFont("helvetica", "normal");
+      pdf.text(formData.clientName, leftMargin, yPos);
+      yPos += 12;
+      
+      if (formData.clientAddress) {
+        const addressLines = pdf.splitTextToSize(formData.clientAddress, 250);
+        pdf.text(addressLines, leftMargin, yPos);
+        yPos += addressLines.length * 12;
+      }
+      
+      if (formData.contactPerson) {
+        pdf.text(`Attn: ${formData.contactPerson}`, leftMargin, yPos);
+        yPos += 12;
+      }
+      
+      if (formData.contactEmail) {
+        pdf.text(`Email: ${formData.contactEmail}`, leftMargin, yPos);
+        yPos += 12;
+      }
+      
+      if (formData.contactPhone) {
+        pdf.text(`Phone: ${formData.contactPhone}`, leftMargin, yPos);
+        yPos += 12;
+      }
+      
+      yPos += 15;
+      
+      // Subject
+      pdf.setFontSize(11);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("Subject:", leftMargin, yPos);
+      yPos += 12;
+      
+      pdf.setFont("helvetica", "normal");
+      const subjectLines = pdf.splitTextToSize(formData.subject, pageWidth - 80);
+      pdf.text(subjectLines, leftMargin, yPos);
+      yPos += subjectLines.length * 12 + 20;
+      
+      // Line Items Table
+      pdf.setFontSize(12);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("Items:", leftMargin, yPos);
+      yPos += 15;
+      
+      // Table Header
+      pdf.setFillColor(240, 240, 240);
+      pdf.rect(leftMargin, yPos - 12, pageWidth - 80, 20, "F");
+      
+      pdf.setFontSize(9);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("S.No", leftMargin + 5, yPos);
+      pdf.text("Part No", leftMargin + 40, yPos);
+      pdf.text("Item Description", leftMargin + 120, yPos);
+      pdf.text("Unit Price", rightMargin - 200, yPos);
+      pdf.text("Qty", rightMargin - 120, yPos);
+      pdf.text("Total (₹)", rightMargin - 80, yPos);
+      yPos += 20;
+      
+      // Table Rows
+      pdf.setFont("helvetica", "normal");
+      lineItems.forEach((item, index) => {
+        if (yPos > 750) {
+          pdf.addPage();
+          yPos = 40;
+        }
+        
+        pdf.text(String(index + 1), leftMargin + 5, yPos);
+        pdf.text(item.partNo || "-", leftMargin + 40, yPos);
+        
+        const itemDesc = pdf.splitTextToSize(item.item, 220);
+        pdf.text(itemDesc, leftMargin + 120, yPos);
+        
+        pdf.text(Number(item.unitPrice).toLocaleString("en-IN"), rightMargin - 200, yPos);
+        pdf.text(String(item.qty), rightMargin - 120, yPos);
+        pdf.text(Number(item.total).toLocaleString("en-IN"), rightMargin - 80, yPos);
+        
+        yPos += Math.max(12, itemDesc.length * 12);
+      });
+      
+      yPos += 10;
+      pdf.line(leftMargin, yPos, rightMargin, yPos);
+      yPos += 15;
+      
+      // Totals
+      const subtotal = calculateSubtotal();
+      const gst = calculateGST();
+      const total = calculateTotal();
+      
+      pdf.setFont("helvetica", "bold");
+      pdf.text("Subtotal:", rightMargin - 180, yPos);
+      pdf.text(`₹${subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, rightMargin - 80, yPos, { align: "right" });
+      yPos += 15;
+      
+      if (formData.gstApplicable) {
+        pdf.setFont("helvetica", "normal");
+        pdf.text(`GST (${formData.gstRate}%):`, rightMargin - 180, yPos);
+        pdf.text(`₹${gst.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, rightMargin - 80, yPos, { align: "right" });
+        yPos += 15;
+      }
+      
+      pdf.setFontSize(11);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("Grand Total:", rightMargin - 180, yPos);
+      pdf.text(`₹${total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, rightMargin - 80, yPos, { align: "right" });
+      yPos += 25;
+      
+      // Terms & Conditions
+      if (yPos > 650) {
+        pdf.addPage();
+        yPos = 40;
+      }
+      
+      pdf.setFontSize(11);
+      pdf.setFont("helvetica", "bold");
+      pdf.text("Terms & Conditions:", leftMargin, yPos);
+      yPos += 15;
+      
+      pdf.setFontSize(9);
+      pdf.setFont("helvetica", "normal");
+      
+      if (formData.paymentTerms) {
+        pdf.text("Payment Terms:", leftMargin, yPos);
+        yPos += 12;
+        const paymentLines = pdf.splitTextToSize(formData.paymentTerms, pageWidth - 80);
+        pdf.text(paymentLines, leftMargin + 10, yPos);
+        yPos += paymentLines.length * 12 + 5;
+      }
+      
+      if (formData.deliveryTerms) {
+        pdf.text("Delivery Terms:", leftMargin, yPos);
+        yPos += 12;
+        const deliveryLines = pdf.splitTextToSize(formData.deliveryTerms, pageWidth - 80);
+        pdf.text(deliveryLines, leftMargin + 10, yPos);
+        yPos += deliveryLines.length * 12 + 5;
+      }
+      
+      if (formData.validity) {
+        pdf.text("Validity:", leftMargin, yPos);
+        yPos += 12;
+        const validityLines = pdf.splitTextToSize(formData.validity, pageWidth - 80);
+        pdf.text(validityLines, leftMargin + 10, yPos);
+        yPos += validityLines.length * 12 + 5;
+      }
+      
+      if (formData.remarks) {
+        yPos += 10;
+        pdf.text("Remarks:", leftMargin, yPos);
+        yPos += 12;
+        const remarkLines = pdf.splitTextToSize(formData.remarks, pageWidth - 80);
+        pdf.text(remarkLines, leftMargin + 10, yPos);
+      }
+      
+      // Save PDF
+      pdf.save(`${formData.proposalNo || "proposal"}.pdf`);
+      
+      toast({ 
+        title: "Success", 
+        description: "Proposal exported to PDF successfully" 
+      });
+    } catch (error) {
+      console.error("PDF Export Error:", error);
+      toast({ 
+        title: "Error", 
+        description: "Failed to export PDF. Please try again.", 
+        variant: "destructive" 
+      });
+    }
   }
 
   return (
@@ -309,7 +503,7 @@ export default function Proposals() {
               <DialogTitle>{editingProposal ? "Edit Proposal" : "New Proposal"}</DialogTitle>
             </DialogHeader>
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6" ref={containerRef}>
+              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <FormField
                     control={form.control}
