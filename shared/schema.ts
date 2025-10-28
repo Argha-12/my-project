@@ -20,6 +20,7 @@ export const leaveTypeEnum = pgEnum("leave_type", ["Sick Leave", "Casual Leave",
 export const leaveStatusEnum = pgEnum("leave_status", ["Pending", "Approved", "Rejected"]);
 export const attendanceStatusEnum = pgEnum("attendance_status", ["Present", "Absent", "Half Day", "Late", "On Leave"]);
 export const assetStatusEnum = pgEnum("asset_status", ["Active", "Maintenance", "Retired", "Disposed"]);
+export const proposalStatusEnum = pgEnum("proposal_status", ["Draft", "Submitted", "Sent", "Accepted", "Rejected", "Revised"]);
 export const productServiceEnum = pgEnum("product_service", [
   "End point security",
   "Email Security",
@@ -313,6 +314,45 @@ export const approvalHistory = pgTable("approval_history", {
   actionDate: timestamp("action_date").defaultNow().notNull(),
 });
 
+// Proposals table
+export const proposals = pgTable("proposals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  proposalNo: text("proposal_no").notNull().unique(),
+  proposalDate: timestamp("proposal_date").notNull(),
+  customerId: varchar("customer_id").references(() => customers.id),
+  clientName: text("client_name").notNull(),
+  clientAddress: text("client_address"),
+  contactPerson: text("contact_person"),
+  contactEmail: text("contact_email"),
+  contactPhone: text("contact_phone"),
+  subject: text("subject").notNull(),
+  preparedBy: varchar("prepared_by").references(() => users.id),
+  subtotal: decimal("subtotal", { precision: 15, scale: 2 }).notNull().default("0"),
+  gstApplicable: boolean("gst_applicable").default(true),
+  gstRate: decimal("gst_rate", { precision: 5, scale: 2 }).default("18"),
+  gstValue: decimal("gst_value", { precision: 15, scale: 2 }).default("0"),
+  total: decimal("total", { precision: 15, scale: 2 }).notNull().default("0"),
+  paymentTerms: text("payment_terms").default("100% Advance With PO"),
+  deliveryTerms: text("delivery_terms").default("10 days from the date of PO"),
+  validity: text("validity").default("10 days from the date of proposal"),
+  remarks: text("remarks"),
+  status: proposalStatusEnum("status").notNull().default("Draft"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Proposal Line Items table
+export const proposalLineItems = pgTable("proposal_line_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  proposalId: varchar("proposal_id").references(() => proposals.id, { onDelete: "cascade" }).notNull(),
+  partNo: text("part_no"),
+  item: text("item").notNull(),
+  unitPrice: decimal("unit_price", { precision: 15, scale: 2 }).notNull(),
+  qty: decimal("qty", { precision: 10, scale: 2 }).notNull(),
+  total: decimal("total", { precision: 15, scale: 2 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   assignedLeads: many(leads),
@@ -477,3 +517,20 @@ export type InsertVendor = z.infer<typeof insertVendorSchema>;
 
 export type ITAsset = typeof itAssets.$inferSelect;
 export type InsertITAsset = z.infer<typeof insertITAssetSchema>;
+
+export const insertProposalSchema = createInsertSchema(proposals).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertProposalLineItemSchema = createInsertSchema(proposalLineItems).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type Proposal = typeof proposals.$inferSelect;
+export type InsertProposal = z.infer<typeof insertProposalSchema>;
+
+export type ProposalLineItem = typeof proposalLineItems.$inferSelect;
+export type InsertProposalLineItem = z.infer<typeof insertProposalLineItemSchema>;
