@@ -284,26 +284,38 @@ export default function PurchaseOrders() {
       const formData = form.getValues();
       const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
       
-      let yPos = 40;
+      let yPos = 50;
       const leftMargin = 40;
       const rightMargin = 555;
       const pageWidth = 595;
+      const centerX = pageWidth / 2;
       
-      // Header - Company Name
-      pdf.setFontSize(20);
+      // Company Header Section
+      pdf.setFontSize(18);
       pdf.setFont("helvetica", "bold");
-      pdf.text("EcoSmartCRM", leftMargin, yPos);
-      yPos += 10;
+      pdf.text("Ecotech Global Services", leftMargin, yPos);
+      yPos += 15;
       
-      pdf.setFontSize(10);
+      pdf.setFontSize(9);
       pdf.setFont("helvetica", "normal");
-      pdf.text("IT System Integrator", leftMargin, yPos);
-      yPos += 30;
+      pdf.text("HMP House, 4 Fairlie Place, 2nd Floor Room-228", leftMargin, yPos);
+      yPos += 12;
+      pdf.text("Kolkata - 700001, West Bengal, India", leftMargin, yPos);
+      yPos += 12;
+      pdf.text("Phone: +91-XXXXXXXXXX | Email: info@ecotechglobal.com", leftMargin, yPos);
+      yPos += 12;
+      pdf.text("GSTIN: XXXXXXXXXXXX | PAN: XXXXXXXXXX", leftMargin, yPos);
+      yPos += 25;
       
-      // PO Title
+      // Horizontal line
+      pdf.setLineWidth(1);
+      pdf.line(leftMargin, yPos, rightMargin, yPos);
+      yPos += 20;
+      
+      // PO Title - Centered
       pdf.setFontSize(16);
       pdf.setFont("helvetica", "bold");
-      pdf.text("PURCHASE ORDER", leftMargin, yPos);
+      pdf.text("PURCHASE ORDER", centerX, yPos, { align: "center" });
       yPos += 25;
       
       // PO Number and Date
@@ -402,10 +414,10 @@ export default function PurchaseOrders() {
         pdf.text(item.qty, xPos, yPos, { align: "right" });
         
         xPos += colWidths.qty;
-        pdf.text(`₹${parseFloat(item.rate).toFixed(2)}`, xPos, yPos, { align: "right" });
+        pdf.text(parseFloat(item.rate).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), xPos, yPos, { align: "right" });
         
         xPos += colWidths.rate;
-        pdf.text(`₹${item.amount.toFixed(2)}`, xPos, yPos, { align: "right" });
+        pdf.text(item.amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), xPos, yPos, { align: "right" });
         
         yPos += Math.max(descLines.length * 12, 15);
       }
@@ -425,27 +437,27 @@ export default function PurchaseOrders() {
       const labelsX = totalsX - 100;
       
       pdf.text("Subtotal:", labelsX, yPos);
-      pdf.text(`₹${subtotal.toFixed(2)}`, totalsX, yPos, { align: "right" });
+      pdf.text(`Rs. ${subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, totalsX, yPos, { align: "right" });
       yPos += 15;
       
       if (formData.taxType === "CGST-SGST") {
         const halfTax = taxAmount / 2;
         pdf.text(`CGST (${(taxRate / 2).toFixed(1)}%):`, labelsX, yPos);
-        pdf.text(`₹${halfTax.toFixed(2)}`, totalsX, yPos, { align: "right" });
+        pdf.text(`Rs. ${halfTax.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, totalsX, yPos, { align: "right" });
         yPos += 15;
         
         pdf.text(`SGST (${(taxRate / 2).toFixed(1)}%):`, labelsX, yPos);
-        pdf.text(`₹${halfTax.toFixed(2)}`, totalsX, yPos, { align: "right" });
+        pdf.text(`Rs. ${halfTax.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, totalsX, yPos, { align: "right" });
         yPos += 15;
       } else {
         pdf.text(`IGST (${taxRate.toFixed(1)}%):`, labelsX, yPos);
-        pdf.text(`₹${taxAmount.toFixed(2)}`, totalsX, yPos, { align: "right" });
+        pdf.text(`Rs. ${taxAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, totalsX, yPos, { align: "right" });
         yPos += 15;
       }
       
       pdf.setFontSize(11);
       pdf.text("Total Amount:", labelsX, yPos);
-      pdf.text(`₹${total.toFixed(2)}`, totalsX, yPos, { align: "right" });
+      pdf.text(`Rs. ${total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, totalsX, yPos, { align: "right" });
       yPos += 25;
       
       // Terms
