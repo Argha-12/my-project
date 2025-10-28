@@ -106,7 +106,7 @@ export default function PurchaseOrders() {
     }
   }, [watchVendorId, vendors, form]);
 
-  // Auto-generate PO number when date changes
+  // Auto-generate PO number when date changes or dialog opens
   useEffect(() => {
     if (!editingPO && watchPoDate) {
       const date = new Date(watchPoDate);
@@ -114,7 +114,7 @@ export default function PurchaseOrders() {
       const rand = Math.floor(1000 + Math.random() * 9000);
       form.setValue("poNumber", `PO-${yearMonth}-${rand}`);
     }
-  }, [watchPoDate, editingPO, form]);
+  }, [watchPoDate, editingPO, form, open]);
 
   const createMutation = useMutation({
     mutationFn: (data: any) => apiRequest("POST", "/api/purchase-orders", data),
@@ -174,7 +174,6 @@ export default function PurchaseOrders() {
     const payload = {
       ...values,
       poDate: new Date(values.poDate),
-      taxRate: parseFloat(values.taxRate),
       items: itemsData,
     };
 
@@ -224,8 +223,7 @@ export default function PurchaseOrders() {
 
   const handleEdit = async (po: PurchaseOrder) => {
     try {
-      const response = await fetch(`/api/purchase-orders/${po.id}/items`);
-      const items: PurchaseOrderItem[] = await response.json();
+      const items: PurchaseOrderItem[] = await apiRequest("GET", `/api/purchase-orders/${po.id}/items`);
       
       setEditingPO({ ...po, items });
       
