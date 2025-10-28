@@ -179,58 +179,47 @@ export const attendance = pgTable("attendance", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-// Customers table (Enhanced with custom fields)
+// Customers table (Business Registration)
 export const customers = pgTable("customers", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  // Basic Information
-  firstName: text("first_name"),
-  lastName: text("last_name"),
-  name: text("name").notNull(), // Full name
-  company: text("company").notNull(),
+  
+  // Registration Information
+  registrationType: text("registration_type").notNull(), // Customer / Vendor / Both
+  companyName: text("company_name").notNull(),
+  businessEntityType: text("business_entity_type").notNull(), // Proprietorship, Partnership, Private Ltd, Public Ltd, LLP
+  
+  // Address Details
+  address: text("address").notNull(),
+  city: text("city").notNull(),
+  state: text("state").notNull(),
+  pin: text("pin").notNull(), // PIN/Postal Code
+  country: text("country").notNull().default("India"),
+  
+  // Contact Information
+  contactName: text("contact_name").notNull(), // Primary contact person
+  contactNumber: text("contact_number").notNull(),
   email: text("email").notNull(),
   
-  // Contact Details
-  phone: text("phone"),
-  mobile: text("mobile"),
-  otherPhone: text("other_phone"),
-  homePhone: text("home_phone"),
-  fax: text("fax"),
+  // Tax & Legal Information
+  gstin: text("gstin"), // GST Identification Number
+  pan: text("pan"), // Permanent Account Number
   
-  // Professional Information
-  title: text("title"), // Job title
-  department: text("department"),
-  leadSource: text("lead_source"), // How they found us
-  assistant: text("assistant"),
+  // Banking Details
+  bankName: text("bank_name"),
+  accountNumber: text("account_number"),
+  ifsc: text("ifsc"), // Indian Financial System Code
+  micr: text("micr"), // Magnetic Ink Character Recognition Code
   
-  // Additional Contact
-  secondaryEmail: text("secondary_email"),
-  skypeId: text("skype_id"),
-  twitter: text("twitter"),
+  // Business Details
+  msme: text("msme"), // MSME Registration Number
+  turnover: decimal("turnover", { precision: 15, scale: 2 }), // Annual turnover
+  businessCategory: text("business_category").notNull(), // IT Services, Manufacturing, Trading, etc
   
-  // Address Information
-  address: text("address"), // Mailing street
-  city: text("city"),
-  state: text("state"),
-  zipCode: text("zip_code"),
-  country: text("country"),
-  
-  // Other Address
-  otherAddress: text("other_address"),
-  otherCity: text("other_city"),
-  otherState: text("other_state"),
-  otherZipCode: text("other_zip_code"),
-  otherCountry: text("other_country"),
-  
-  // Additional Information
-  description: text("description"),
-  dateOfBirth: date("date_of_birth"),
-  emailOptOut: boolean("email_opt_out").default(false),
-  
-  // CRM Fields
-  assignedTo: varchar("assigned_to").references(() => users.id),
-  reportingTo: varchar("reporting_to").references(() => users.id), // Manager/Supervisor
-  vendorName: text("vendor_name"),
-  accountName: text("account_name"),
+  // Status & Tracking
+  status: text("status").notNull().default("Pending"), // Pending, Active, Inactive, Suspended
+  createdBy: varchar("created_by").references(() => users.id), // User who created the record
+  verifiedBy: varchar("verified_by").references(() => users.id), // User who verified the registration
+  verifiedAt: timestamp("verified_at"), // When the registration was verified
   
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -247,16 +236,51 @@ export const products = pgTable("products", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
-// Vendors table
+// Vendors table (Business Registration)
 export const vendors = pgTable("vendors", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  name: text("name").notNull(),
-  contactPerson: text("contact_person").notNull(),
+  
+  // Registration Information
+  registrationType: text("registration_type").notNull(), // Vendor / Supplier / Contractor
+  companyName: text("company_name").notNull(),
+  businessEntityType: text("business_entity_type").notNull(), // Proprietorship, Partnership, Private Ltd, Public Ltd, LLP
+  
+  // Address Details
+  address: text("address").notNull(),
+  city: text("city").notNull(),
+  state: text("state").notNull(),
+  pin: text("pin").notNull(), // PIN/Postal Code
+  country: text("country").notNull().default("India"),
+  
+  // Contact Information
+  contactName: text("contact_name").notNull(), // Primary contact person
+  contactNumber: text("contact_number").notNull(),
   email: text("email").notNull(),
-  phone: text("phone"),
-  address: text("address"),
-  category: text("category").notNull(),
-  paymentTerms: text("payment_terms"),
+  
+  // Tax & Legal Information
+  gstin: text("gstin"), // GST Identification Number
+  pan: text("pan"), // Permanent Account Number
+  
+  // Banking Details
+  bankName: text("bank_name"),
+  accountNumber: text("account_number"),
+  ifsc: text("ifsc"), // Indian Financial System Code
+  micr: text("micr"), // Magnetic Ink Character Recognition Code
+  
+  // Business Details
+  msme: text("msme"), // MSME Registration Number
+  turnover: decimal("turnover", { precision: 15, scale: 2 }), // Annual turnover
+  businessCategory: text("business_category").notNull(), // IT Services, Manufacturing, Trading, etc
+  
+  // Vendor Specific
+  paymentTerms: text("payment_terms"), // Net 30, Net 60, etc
+  
+  // Status & Tracking
+  status: text("status").notNull().default("Pending"), // Pending, Active, Inactive, Suspended
+  createdBy: varchar("created_by").references(() => users.id), // User who created the record
+  verifiedBy: varchar("verified_by").references(() => users.id), // User who verified the registration
+  verifiedAt: timestamp("verified_at"), // When the registration was verified
+  
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

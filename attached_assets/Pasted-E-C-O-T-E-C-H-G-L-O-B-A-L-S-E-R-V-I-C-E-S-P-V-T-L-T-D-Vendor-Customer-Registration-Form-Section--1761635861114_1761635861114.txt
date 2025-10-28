@@ -1,0 +1,83 @@
+E C O T E C H G L O B A L S E R V I C E S P V T. L T D.
+Vendor / Customer Registration Form
+Section A — Registration Type
+
+☐ Vendor
+☐ Customer
+
+Section B — Company Information
+Field	Details
+Company / Organization Name	
+Registered Business Name (if different)	
+Type of Business Entity	☐ Proprietorship ☐ Partnership ☐ Pvt. Ltd. ☐ LLP ☐ Govt. Org. ☐ PSU ☐ Other
+Date of Incorporation	
+Registered Address	
+City	
+State	
+PIN Code	
+Country	
+Corporate Office Address (if different)	
+Website URL	
+Section C — Contact Details
+Field	Details
+Primary Contact Person	
+Designation	
+Mobile Number	
+Alternate Contact Number	
+Email ID	
+Alternate Email (if any)	
+Section D — Business & Tax Information
+Field	Details
+GSTIN	
+PAN Number	
+CIN / UDYAM Number	
+MSME Registration	☐ Yes ☐ No (If Yes, attach certificate)
+Nature of Business / Product / Service Offered	
+Industry Category	☐ IT / System Integration ☐ Manufacturing ☐ Govt. ☐ Education ☐ Healthcare ☐ Other
+Annual Turnover (Last FY)	
+No. of Employees	
+Years in Business	
+Section E — Banking Details (For Vendors / Payments)
+Field	Details
+Bank Name	
+Branch Name	
+Account Type	☐ Savings ☐ Current ☐ OD ☐ Other
+Account Number	
+IFSC Code	
+MICR Code (if available)	
+Bank Address	
+Cancelled Cheque / Passbook Copy	☐ Attached ☐ Not Attached
+Section F — Business References (Optional)
+Reference Company Name	Contact Person	Phone / Email
+		
+		
+Section G — Documents Checklist
+
+Please attach clear scanned copies of the following documents:
+
+Document Name	Attached
+1. GST Certificate	☐
+2. PAN Card	☐
+3. Company Incorporation / UDYAM	☐
+4. Cancelled Cheque / Bank Proof	☐
+5. Trade License / Authorization (if applicable)	☐
+6. MSME Certificate (if applicable)	☐
+7. Latest Financial Statement (Optional)	☐
+Section H — Terms & Declarations
+
+I/We hereby declare that the information provided above is true and correct to the best of my/our knowledge.
+We authorize Ecotech Global Services Pvt. Ltd. to verify the information provided and to use it for vendor/customer onboarding, due diligence, and business communication purposes.
+
+Authorized Signatory Name: ___________________________
+Designation: ___________________________
+Date: ___________________________
+Company Seal & Signature
+
+Internal Use Only (CRM Admin Section)
+Field	Details
+CRM Entry ID:	
+Verified By:	
+Department:	☐ Sales ☐ Procurement ☐ Support ☐ Finance
+Approval Status:	☐ Approved ☐ Pending ☐ Rejected
+Approval Date:	
+Remarks / Notes:	
