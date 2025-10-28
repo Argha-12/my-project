@@ -40,13 +40,22 @@ const poFormSchema = z.object({
   status: z.enum(["Draft", "Issued", "Cancelled"]).default("Draft"),
 });
 
-const vendorFormSchema = insertVendorSchema.pick({
-  companyName: true,
-  address: true,
-  contactName: true,
-  designation: true,
-  contactNumber: true,
-  email: true,
+const vendorFormSchema = z.object({
+  companyName: z.string().min(1, "Company name is required"),
+  address: z.string().min(1, "Address is required"),
+  contactName: z.string().min(1, "Contact person name is required"),
+  contactNumber: z.string().min(1, "Mobile number is required"),
+  email: z.string().email("Invalid email address"),
+  designation: z.string().min(1, "Designation is required"),
+  // Add required fields with defaults
+  registrationType: z.string().default("Vendor"),
+  businessEntityType: z.string().default("Private Ltd"),
+  city: z.string().default("Delhi"),
+  state: z.string().default("Delhi"),
+  pin: z.string().default("110001"),
+  country: z.string().default("India"),
+  businessCategory: z.string().default("IT Services"),
+  status: z.string().default("Pending"),
 });
 
 type LineItem = {
@@ -153,6 +162,14 @@ export default function PurchaseOrders() {
       contactNumber: "",
       email: "",
       designation: "",
+      registrationType: "Vendor",
+      businessEntityType: "Private Ltd",
+      city: "Delhi",
+      state: "Delhi",
+      pin: "110001",
+      country: "India",
+      businessCategory: "IT Services",
+      status: "Pending",
     },
   });
 

@@ -46,6 +46,15 @@ const quickCustomerSchema = z.object({
   contactNumber: z.string().min(1, "Mobile number is required"),
   email: z.string().email("Invalid email address"),
   designation: z.string().min(1, "Designation is required"),
+  // Add required fields with defaults
+  registrationType: z.string().default("Customer"),
+  businessEntityType: z.string().default("Private Ltd"),
+  city: z.string().default("Mumbai"),
+  state: z.string().default("Maharashtra"),
+  pin: z.string().default("400001"),
+  country: z.string().default("India"),
+  businessCategory: z.string().default("IT Services"),
+  status: z.string().default("Pending"),
 });
 
 type LineItem = {
@@ -155,6 +164,14 @@ export default function Proposals() {
       contactNumber: "",
       email: "",
       designation: "",
+      registrationType: "Customer",
+      businessEntityType: "Private Ltd",
+      city: "Mumbai",
+      state: "Maharashtra",
+      pin: "400001",
+      country: "India",
+      businessCategory: "IT Services",
+      status: "Pending",
     },
   });
 
