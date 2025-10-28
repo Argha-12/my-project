@@ -1,6 +1,6 @@
 // Referenced from blueprint:javascript_database integration
 import { 
-  users, leads, tickets, tasks, expenses, employees, leaveRequests, attendance, customers, products, vendors, itAssets, proposals, proposalLineItems,
+  users, leads, tickets, tasks, expenses, employees, leaveRequests, attendance, customers, products, vendors, itAssets, proposals, proposalLineItems, purchaseOrders, purchaseOrderItems,
   type User, type InsertUser,
   type Lead, type InsertLead,
   type Ticket, type InsertTicket,
@@ -14,7 +14,9 @@ import {
   type Vendor, type InsertVendor,
   type ITAsset, type InsertITAsset,
   type Proposal, type InsertProposal,
-  type ProposalLineItem, type InsertProposalLineItem
+  type ProposalLineItem, type InsertProposalLineItem,
+  type PurchaseOrder, type InsertPurchaseOrder,
+  type PurchaseOrderItem, type InsertPurchaseOrderItem
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
@@ -115,6 +117,16 @@ export interface IStorage {
   getProposalLineItems(proposalId: string): Promise<ProposalLineItem[]>;
   createProposalLineItems(proposalId: string, items: any[]): Promise<void>;
   deleteProposalLineItems(proposalId: string): Promise<void>;
+
+  // Purchase Orders
+  getAllPurchaseOrders(): Promise<PurchaseOrder[]>;
+  getPurchaseOrder(id: string): Promise<PurchaseOrder | undefined>;
+  createPurchaseOrder(po: InsertPurchaseOrder): Promise<PurchaseOrder>;
+  updatePurchaseOrder(id: string, po: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined>;
+  deletePurchaseOrder(id: string): Promise<void>;
+  getPurchaseOrderItems(poId: string): Promise<PurchaseOrderItem[]>;
+  createPurchaseOrderItems(poId: string, items: any[]): Promise<void>;
+  deletePurchaseOrderItems(poId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -546,6 +558,54 @@ export class DatabaseStorage implements IStorage {
 
   async deleteProposalLineItems(proposalId: string): Promise<void> {
     await db.delete(proposalLineItems).where(eq(proposalLineItems.proposalId, proposalId));
+  }
+
+  // Purchase Order methods
+  async getAllPurchaseOrders(): Promise<PurchaseOrder[]> {
+    return await db.select().from(purchaseOrders).orderBy(desc(purchaseOrders.createdAt));
+  }
+
+  async getPurchaseOrder(id: string): Promise<PurchaseOrder | undefined> {
+    const [po] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, id));
+    return po || undefined;
+  }
+
+  async createPurchaseOrder(insertPO: InsertPurchaseOrder): Promise<PurchaseOrder> {
+    const [po] = await db.insert(purchaseOrders).values(insertPO).returning();
+    return po;
+  }
+
+  async updatePurchaseOrder(id: string, updateData: Partial<InsertPurchaseOrder>): Promise<PurchaseOrder | undefined> {
+    const [po] = await db
+      .update(purchaseOrders)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(eq(purchaseOrders.id, id))
+      .returning();
+    return po || undefined;
+  }
+
+  async deletePurchaseOrder(id: string): Promise<void> {
+    await db.delete(purchaseOrders).where(eq(purchaseOrders.id, id));
+  }
+
+  // Purchase Order Items methods
+  async getPurchaseOrderItems(poId: string): Promise<PurchaseOrderItem[]> {
+    return await db
+      .select()
+      .from(purchaseOrderItems)
+      .where(eq(purchaseOrderItems.poId, poId));
+  }
+
+  async createPurchaseOrderItems(poId: string, items: any[]): Promise<void> {
+    const itemsWithPoId = items.map(item => ({
+      ...item,
+      poId,
+    }));
+    await db.insert(purchaseOrderItems).values(itemsWithPoId);
+  }
+
+  async deletePurchaseOrderItems(poId: string): Promise<void> {
+    await db.delete(purchaseOrderItems).where(eq(purchaseOrderItems.poId, poId));
   }
 }
 
