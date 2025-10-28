@@ -772,6 +772,27 @@ export default function PurchaseOrders() {
 
                 <FormField
                   control={form.control}
+                  name="vendorAddress"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Vendor Address</FormLabel>
+                      <FormControl>
+                        <Textarea 
+                          {...field} 
+                          rows={3} 
+                          readOnly
+                          className="bg-muted"
+                          placeholder="Select a vendor to auto-fill address"
+                          data-testid="input-vendor-address-display"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
                   name="deliverTo"
                   render={({ field }) => (
                     <FormItem>
