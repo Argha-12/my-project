@@ -230,11 +230,22 @@ export default function PurchaseOrders() {
     const generatePONumber = async () => {
       if (!editingPO && watchVendorId && watchPoDate) {
         try {
-          const response = await fetch(`/api/purchase-orders/generate-number/${watchVendorId}`);
+          const token = localStorage.getItem("token");
+          const headers: Record<string, string> = {};
+          if (token) {
+            headers["Authorization"] = `Bearer ${token}`;
+          }
+          
+          const response = await fetch(`/api/purchase-orders/generate-number/${watchVendorId}`, {
+            headers,
+            credentials: 'include'
+          });
+          
           if (response.ok) {
             const data = await response.json();
             form.setValue("poNumber", data.poNumber);
           } else {
+            console.error("Failed to generate PO number:", response.status, await response.text());
             // Fallback to old format if API fails
             const date = new Date(watchPoDate);
             const dateStr = `${String(date.getDate()).padStart(2, '0')}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getFullYear()).slice(-2)}`;
@@ -243,6 +254,11 @@ export default function PurchaseOrders() {
           }
         } catch (error) {
           console.error("Error generating PO number:", error);
+          // Fallback on error
+          const date = new Date(watchPoDate);
+          const dateStr = `${String(date.getDate()).padStart(2, '0')}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getFullYear()).slice(-2)}`;
+          const rand = Math.floor(1000 + Math.random() * 9000);
+          form.setValue("poNumber", `PO_TEMP_${dateStr}_${rand}`);
         }
       }
     };
