@@ -10,6 +10,15 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (October 2025)
 
+### Product/Service "Others" Option ✅
+- **Added "Others" Option**: Added "Others" as the last option in all Product/Service selection dropdowns
+- **Schema Update**: Updated productServiceEnum to include "Others" option
+- **Database Migration**: Updated product_service enum type in PostgreSQL database
+- **Affected Forms**: 
+  - Leads form: Product/Service dropdown now includes "Others"
+  - Tickets form: Product/Service dropdown now includes "Others"
+- **Use Case**: Allows users to select "Others" when their specific product/service is not listed
+
 ### Comprehensive Business Registration Fields for Customers & Vendors ✅
 - **Complete Schema Redesign**: Replaced old customer and vendor schemas with ~25 comprehensive business registration fields tailored for Indian business compliance
 - **India-Specific Compliance**: Added mandatory and optional fields for GST, PAN, MSME certification, IFSC/MICR banking codes
