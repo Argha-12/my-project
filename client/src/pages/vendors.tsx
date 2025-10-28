@@ -60,9 +60,6 @@ export default function Vendors() {
       turnover: "",
       businessCategory: undefined,
       status: "Pending",
-      createdBy: undefined,
-      verifiedBy: undefined,
-      verifiedAt: undefined,
     },
   });
 

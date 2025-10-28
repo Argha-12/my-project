@@ -10,6 +10,26 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (October 2025)
 
+### Comprehensive Business Registration Fields for Customers & Vendors ✅
+- **Complete Schema Redesign**: Replaced old customer and vendor schemas with ~25 comprehensive business registration fields tailored for Indian business compliance
+- **India-Specific Compliance**: Added mandatory and optional fields for GST, PAN, MSME certification, IFSC/MICR banking codes
+- **Registration Fields**: 
+  - Registration Type (Customer/Vendor/Both for customers; Vendor/Supplier/Contractor/Service Provider for vendors)
+  - Company Name, Business Entity Type (Proprietorship, Partnership, Pvt Ltd, Public Ltd, LLP, NGO, Government)
+  - Complete address details (address, city, state, PIN, country with India default)
+  - Contact Information (contact name, phone, email)
+  - Tax & Compliance (GSTIN, PAN, MSME registration number)
+  - Banking Details (bank name, account number, IFSC code, MICR code)
+  - Business Information (annual turnover, business category, verification status)
+- **Organized Form UI**: Tabbed interface with 4 sections - Basic Info, Contact, Tax & Compliance, Banking
+- **Enhanced Cards**: Customer/vendor cards now display comprehensive info with proper icons and badges
+- **Bulk Import/Export**: CSV import/export updated for all new fields with downloadable sample template
+- **Database Migration**: Old tables dropped and recreated with new structure (data migration note: existing 7 customers were removed during schema overhaul)
+- **Status Tracking**: Added status field (Pending, Active, Inactive, Suspended) for approval workflow
+- **Responsive Design**: Updated dialog components for 14-inch laptop compatibility with breakpoints
+
+## Recent Changes (October 2025)
+
 ### Employee Reporting Structure ✅
 - **Primary Reporting Manager**: Each employee can report to a primary manager (employee-to-employee relationship)
 - **Dual Reporting Support**: Optional secondary manager field for matrix/dual reporting structures
