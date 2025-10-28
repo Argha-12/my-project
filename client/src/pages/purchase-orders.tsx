@@ -1113,7 +1113,7 @@ export default function PurchaseOrders() {
                           {viewingPO.taxType} ({viewingPO.taxRate}%):
                         </td>
                         <td className="px-4 py-2 text-sm text-right font-semibold">
-                          ₹{Number(viewingPO.taxValue).toLocaleString("en-IN")}
+                          ₹{Number(viewingPO.taxAmount).toLocaleString("en-IN")}
                         </td>
                       </tr>
                       <tr className="border-t">
