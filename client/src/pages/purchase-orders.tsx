@@ -18,6 +18,7 @@ import { useAuth } from "@/lib/auth";
 import { Plus, FileText, Pencil, Trash2, Download, Building2, Calendar, User, X, Eye } from "lucide-react";
 import { z } from "zod";
 import { format } from "date-fns";
+import { insertVendorSchema } from "@shared/schema";
 
 const poFormSchema = z.object({
   poNumber: z.string(),
@@ -37,6 +38,15 @@ const poFormSchema = z.object({
   taxType: z.enum(["IGST", "CGST-SGST"]).default("IGST"),
   taxRate: z.string().default("18"),
   status: z.enum(["Draft", "Issued", "Cancelled"]).default("Draft"),
+});
+
+const vendorFormSchema = insertVendorSchema.pick({
+  companyName: true,
+  address: true,
+  contactName: true,
+  designation: true,
+  contactNumber: true,
+  email: true,
 });
 
 type LineItem = {
@@ -85,6 +95,7 @@ function numberToWords(num: number): string {
 export default function PurchaseOrders() {
   const [open, setOpen] = useState(false);
   const [viewOpen, setViewOpen] = useState(false);
+  const [vendorCreateOpen, setVendorCreateOpen] = useState(false);
   const [editingPO, setEditingPO] = useState<(PurchaseOrder & { items?: PurchaseOrderItem[] }) | null>(null);
   const [viewingPO, setViewingPO] = useState<(PurchaseOrder & { items?: PurchaseOrderItem[] }) | null>(null);
   const [lineItems, setLineItems] = useState<LineItem[]>([{ description: "", qty: "", rate: "", amount: 0 }]);
@@ -130,6 +141,18 @@ export default function PurchaseOrders() {
       taxType: "IGST" as const,
       taxRate: "18",
       status: "Draft" as const,
+    },
+  });
+
+  const vendorForm = useForm({
+    resolver: zodResolver(vendorFormSchema),
+    defaultValues: {
+      companyName: "",
+      address: "",
+      contactName: "",
+      contactNumber: "",
+      email: "",
+      designation: "",
     },
   });
 
@@ -192,6 +215,21 @@ export default function PurchaseOrders() {
     },
     onError: () => {
       toast({ title: "Error", description: "Failed to delete Purchase Order", variant: "destructive" });
+    },
+  });
+
+  const createVendorMutation = useMutation({
+    mutationFn: (data: any) => apiRequest("POST", "/api/vendors", data),
+    onSuccess: (newVendor: Vendor) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/vendors"] });
+      toast({ title: "Success", description: "Vendor created successfully" });
+      // Auto-select the newly created vendor
+      form.setValue("vendorId", newVendor.id);
+      vendorForm.reset();
+      setVendorCreateOpen(false);
+    },
+    onError: () => {
+      toast({ title: "Error", description: "Failed to create vendor", variant: "destructive" });
     },
   });
 
@@ -642,13 +680,25 @@ export default function PurchaseOrders() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Vendor *</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
+                        <Select 
+                          onValueChange={(value) => {
+                            if (value === "new") {
+                              setVendorCreateOpen(true);
+                            } else {
+                              field.onChange(value);
+                            }
+                          }} 
+                          value={field.value}
+                        >
                           <FormControl>
                             <SelectTrigger data-testid="select-vendor">
-                              <SelectValue placeholder="Select vendor" />
+                              <SelectValue placeholder="Select vendor or create new" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
+                            <SelectItem value="new" className="text-primary font-semibold">
+                              + Create New Vendor
+                            </SelectItem>
                             {vendors?.map((vendor) => (
                               <SelectItem key={vendor.id} value={vendor.id} data-testid={`select-vendor-${vendor.id}`}>
                                 {vendor.companyName}
@@ -1245,6 +1295,121 @@ export default function PurchaseOrders() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Quick Vendor Creation Dialog */}
+      <Dialog open={vendorCreateOpen} onOpenChange={setVendorCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create New Vendor</DialogTitle>
+          </DialogHeader>
+          <Form {...vendorForm}>
+            <form onSubmit={vendorForm.handleSubmit((data) => createVendorMutation.mutate(data))} className="space-y-4">
+              <FormField
+                control={vendorForm.control}
+                name="companyName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Company Name *</FormLabel>
+                    <FormControl>
+                      <Input {...field} placeholder="XYZ Vendors Pvt Ltd" data-testid="input-vendor-company-name" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={vendorForm.control}
+                name="address"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Address *</FormLabel>
+                    <FormControl>
+                      <Textarea {...field} rows={2} data-testid="input-vendor-address" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={vendorForm.control}
+                  name="contactName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Contact Person *</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="Ravi Kumar" data-testid="input-vendor-contact-name" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={vendorForm.control}
+                  name="designation"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Designation *</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="Sales Manager" data-testid="input-vendor-designation" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <FormField
+                  control={vendorForm.control}
+                  name="contactNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Mobile Number *</FormLabel>
+                      <FormControl>
+                        <Input {...field} placeholder="+91 98765 43210" data-testid="input-vendor-contact-number" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={vendorForm.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email *</FormLabel>
+                      <FormControl>
+                        <Input {...field} type="email" placeholder="sales@vendor.com" data-testid="input-vendor-email" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-4">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  onClick={() => {
+                    vendorForm.reset();
+                    setVendorCreateOpen(false);
+                  }}
+                  data-testid="button-cancel-vendor"
+                >
+                  Cancel
+                </Button>
+                <Button 
+                  type="submit" 
+                  disabled={createVendorMutation.isPending}
+                  data-testid="button-create-vendor"
+                >
+                  {createVendorMutation.isPending ? "Creating..." : "Create Vendor"}
+                </Button>
+              </div>
+            </form>
+          </Form>
         </DialogContent>
       </Dialog>
     </div>
