@@ -522,6 +522,11 @@ export const insertProposalSchema = createInsertSchema(proposals).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  proposalDate: z.preprocess((arg) => {
+    if (typeof arg === "string") return new Date(arg);
+    return arg;
+  }, z.date()),
 });
 
 export const insertProposalLineItemSchema = createInsertSchema(proposalLineItems).omit({

@@ -10,6 +10,33 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes (October 2025)
 
+### Comprehensive Proposal Management System ✅
+- **Full CRUD Operations**: Complete Create, Read, Update, Delete functionality for proposals
+- **Database Schema**: Created proposals and proposal_line_items tables with comprehensive fields
+- **Auto-Generated Proposal Numbers**: Format PRO_{ClientShort}_{YYYYMMDD}_{Random4Digits} using useEffect
+- **Dynamic Line Items Management**: 
+  - Add/remove line items dynamically
+  - Real-time calculations for subtotal, GST, and total
+  - Fields: Part No, Item Description, Unit Price, Quantity, Total
+- **GST Handling**: 
+  - Configurable GST rate (default 18%)
+  - GST applicable checkbox
+  - Automatic GST calculation
+- **Status Workflow**: Draft → Submitted → Sent → Accepted/Rejected/Revised with color-coded badges
+- **PDF Export**: Export proposals to PDF using jspdf and html2canvas
+- **Client Information**: Comprehensive fields for client name, address, contact person, email, phone
+- **Business Terms**: Payment terms, delivery terms, validity period
+- **API Endpoints**: 
+  - GET /api/proposals - List all proposals
+  - GET /api/proposals/:id - Get single proposal
+  - GET /api/proposals/:id/line-items - Get proposal line items
+  - POST /api/proposals - Create new proposal
+  - PATCH /api/proposals/:id - Update proposal
+  - DELETE /api/proposals/:id - Delete proposal (Admin only)
+- **UI Components**: Card-based grid layout, responsive forms, error handling
+- **Navigation**: Added to sidebar with FileText icon
+- **Packages Added**: jspdf, html2canvas, @types/html2canvas
+
 ### Product/Service "Others" Option ✅
 - **Added "Others" Option**: Added "Others" as the last option in all Product/Service selection dropdowns
 - **Schema Update**: Updated productServiceEnum to include "Others" option

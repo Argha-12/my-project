@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -91,13 +91,15 @@ export default function Proposals() {
   const watchClientName = form.watch("clientName");
   const watchProposalDate = form.watch("proposalDate");
 
-  // Auto-generate proposal number
-  useState(() => {
-    const short = watchClientName.replace(/[^a-z0-9]/gi, "").slice(0, 8).toUpperCase();
-    const datePart = watchProposalDate.replace(/-/g, "");
-    const rand = Math.floor(1000 + Math.random() * 9000);
-    form.setValue("proposalNo", watchClientName ? `PRO_${short}_${datePart}_${rand}` : "");
-  });
+  // Auto-generate proposal number when client name or date changes
+  useEffect(() => {
+    if (!editingProposal && watchClientName) {
+      const short = watchClientName.replace(/[^a-z0-9]/gi, "").slice(0, 8).toUpperCase();
+      const datePart = watchProposalDate.replace(/-/g, "");
+      const rand = Math.floor(1000 + Math.random() * 9000);
+      form.setValue("proposalNo", `PRO_${short}_${datePart}_${rand}`);
+    }
+  }, [watchClientName, watchProposalDate, editingProposal, form]);
 
   const createMutation = useMutation({
     mutationFn: (data: any) => apiRequest("POST", "/api/proposals", data),
@@ -194,37 +196,66 @@ export default function Proposals() {
   };
 
   const handleEdit = async (proposal: Proposal) => {
-    const lineItemsResponse = await fetch(`/api/proposals/${proposal.id}/line-items`);
-    const items = await lineItemsResponse.json();
-    
-    setEditingProposal({ ...proposal, lineItems: items });
-    form.reset({
-      proposalNo: proposal.proposalNo,
-      proposalDate: new Date(proposal.proposalDate).toISOString().slice(0, 10),
-      clientName: proposal.clientName,
-      clientAddress: proposal.clientAddress || "",
-      contactPerson: proposal.contactPerson || "",
-      contactEmail: proposal.contactEmail || "",
-      contactPhone: proposal.contactPhone || "",
-      subject: proposal.subject,
-      gstApplicable: proposal.gstApplicable ?? true,
-      gstRate: String(proposal.gstRate || "18"),
-      paymentTerms: proposal.paymentTerms || "100% Advance With PO",
-      deliveryTerms: proposal.deliveryTerms || "10 days from the date of PO",
-      validity: proposal.validity || "10 days from the date of proposal",
-      remarks: proposal.remarks || "",
-      status: proposal.status as any,
-    });
+    try {
+      const lineItemsResponse = await fetch(`/api/proposals/${proposal.id}/line-items`, {
+        credentials: "include",
+      });
+      
+      if (!lineItemsResponse.ok) {
+        toast({ 
+          title: "Error", 
+          description: "Failed to load proposal line items", 
+          variant: "destructive" 
+        });
+        return;
+      }
+      
+      const items = await lineItemsResponse.json();
+      
+      if (!Array.isArray(items)) {
+        toast({ 
+          title: "Error", 
+          description: "Invalid line items data", 
+          variant: "destructive" 
+        });
+        return;
+      }
+      
+      setEditingProposal({ ...proposal, lineItems: items });
+      form.reset({
+        proposalNo: proposal.proposalNo,
+        proposalDate: new Date(proposal.proposalDate).toISOString().slice(0, 10),
+        clientName: proposal.clientName,
+        clientAddress: proposal.clientAddress || "",
+        contactPerson: proposal.contactPerson || "",
+        contactEmail: proposal.contactEmail || "",
+        contactPhone: proposal.contactPhone || "",
+        subject: proposal.subject,
+        gstApplicable: proposal.gstApplicable ?? true,
+        gstRate: String(proposal.gstRate || "18"),
+        paymentTerms: proposal.paymentTerms || "100% Advance With PO",
+        deliveryTerms: proposal.deliveryTerms || "10 days from the date of PO",
+        validity: proposal.validity || "10 days from the date of proposal",
+        remarks: proposal.remarks || "",
+        status: proposal.status as any,
+      });
 
-    setLineItems(items.map((item: ProposalLineItem) => ({
-      partNo: item.partNo || "",
-      item: item.item,
-      unitPrice: String(item.unitPrice),
-      qty: String(item.qty),
-      total: parseFloat(String(item.total)),
-    })));
-    
-    setOpen(true);
+      setLineItems(items.map((item: ProposalLineItem) => ({
+        partNo: item.partNo || "",
+        item: item.item,
+        unitPrice: String(item.unitPrice),
+        qty: String(item.qty),
+        total: parseFloat(String(item.total)),
+      })));
+      
+      setOpen(true);
+    } catch (error) {
+      toast({ 
+        title: "Error", 
+        description: "Failed to load proposal details", 
+        variant: "destructive" 
+        });
+    }
   };
 
   const handleDelete = (id: string, proposalNo: string) => {
