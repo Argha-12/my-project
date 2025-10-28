@@ -50,6 +50,7 @@ export default function Vendors() {
       contactName: "",
       contactNumber: "",
       email: "",
+      designation: "",
       gstin: "",
       pan: "",
       bankName: "",
@@ -142,6 +143,7 @@ export default function Vendors() {
       contactName: customer.contactName,
       contactNumber: customer.contactNumber,
       email: customer.email,
+      designation: customer.designation || "",
       gstin: customer.gstin || "",
       pan: customer.pan || "",
       bankName: customer.bankName || "",
@@ -483,19 +485,34 @@ export default function Vendors() {
                         />
                       </div>
 
-                      <FormField
-                        control={form.control}
-                        name="email"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Email *</FormLabel>
-                            <FormControl>
-                              <Input {...field} type="email" placeholder="contact@company.com" />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                          control={form.control}
+                          name="email"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Email *</FormLabel>
+                              <FormControl>
+                                <Input {...field} type="email" placeholder="contact@company.com" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={form.control}
+                          name="designation"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>Designation *</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="Manager, Director, etc." />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                      </div>
 
                       <FormField
                         control={form.control}

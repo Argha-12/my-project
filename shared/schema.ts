@@ -202,6 +202,7 @@ export const customers = pgTable("customers", {
   contactName: text("contact_name").notNull(), // Primary contact person
   contactNumber: text("contact_number").notNull(),
   email: text("email").notNull(),
+  designation: text("designation").notNull(), // Contact person designation
   
   // Tax & Legal Information
   gstin: text("gstin"), // GST Identification Number
@@ -259,6 +260,7 @@ export const vendors = pgTable("vendors", {
   contactName: text("contact_name").notNull(), // Primary contact person
   contactNumber: text("contact_number").notNull(),
   email: text("email").notNull(),
+  designation: text("designation").notNull(), // Contact person designation
   
   // Tax & Legal Information
   gstin: text("gstin"), // GST Identification Number
