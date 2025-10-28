@@ -247,6 +247,7 @@ export const vendors = pgTable("vendors", {
   // Registration Information
   registrationType: text("registration_type").notNull(), // Vendor / Supplier / Contractor
   companyName: text("company_name").notNull(),
+  shortName: text("short_name").notNull(), // Short name for PO numbering (e.g., "ACME", "TECHCORP")
   businessEntityType: text("business_entity_type").notNull(), // Proprietorship, Partnership, Private Ltd, Public Ltd, LLP
   
   // Address Details

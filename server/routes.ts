@@ -1327,6 +1327,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/purchase-orders/generate-number/:vendorId", authMiddleware, async (req, res) => {
+    try {
+      const { vendorId } = req.params;
+      
+      // Get vendor details
+      const vendor = await storage.getVendor(vendorId);
+      if (!vendor) {
+        return res.status(404).json({ error: "Vendor not found" });
+      }
+
+      const vendorShortName = vendor.shortName || "VENDOR";
+      const today = new Date();
+      const dateStr = `${String(today.getDate()).padStart(2, '0')}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getFullYear()).slice(-2)}`;
+
+      // Get all POs for this vendor with today's date pattern
+      const allPOs = await storage.getAllPurchaseOrders();
+      const prefix = `PO_${vendorShortName}_${dateStr}_`;
+      const todayPOs = allPOs.filter(po => po.poNumber.startsWith(prefix));
+
+      // Extract numbers and find the highest
+      let maxNumber = 0;
+      todayPOs.forEach(po => {
+        const match = po.poNumber.match(/_(\d{4})$/);
+        if (match) {
+          const num = parseInt(match[1]);
+          if (num > maxNumber) {
+            maxNumber = num;
+          }
+        }
+      });
+
+      // Generate next number
+      const nextNumber = String(maxNumber + 1).padStart(4, '0');
+      const poNumber = `${prefix}${nextNumber}`;
+
+      res.json({ poNumber });
+    } catch (error) {
+      console.error("Error generating PO number:", error);
+      res.status(500).json({ error: "Failed to generate PO number" });
+    }
+  });
+
   app.get("/api/purchase-orders/:id", authMiddleware, async (req, res) => {
     try {
       const po = await storage.getPurchaseOrder(req.params.id);

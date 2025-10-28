@@ -224,15 +224,30 @@ export default function PurchaseOrders() {
     }
   }, [sameAsVendorAddress, watchVendorId, vendors, form]);
 
-  // Auto-generate PO number when date changes or dialog opens
+  // Auto-generate PO number when vendor and date are selected
   useEffect(() => {
-    if (!editingPO && watchPoDate) {
-      const date = new Date(watchPoDate);
-      const yearMonth = `${String(date.getFullYear()).slice(-2)}${String(date.getMonth() + 1).padStart(2, '0')}`;
-      const rand = Math.floor(1000 + Math.random() * 9000);
-      form.setValue("poNumber", `PO-${yearMonth}-${rand}`);
-    }
-  }, [watchPoDate, editingPO, form, open]);
+    const generatePONumber = async () => {
+      if (!editingPO && watchVendorId && watchPoDate) {
+        try {
+          const response = await fetch(`/api/purchase-orders/generate-number/${watchVendorId}`);
+          if (response.ok) {
+            const data = await response.json();
+            form.setValue("poNumber", data.poNumber);
+          } else {
+            // Fallback to old format if API fails
+            const date = new Date(watchPoDate);
+            const dateStr = `${String(date.getDate()).padStart(2, '0')}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getFullYear()).slice(-2)}`;
+            const rand = Math.floor(1000 + Math.random() * 9000);
+            form.setValue("poNumber", `PO_TEMP_${dateStr}_${rand}`);
+          }
+        } catch (error) {
+          console.error("Error generating PO number:", error);
+        }
+      }
+    };
+    
+    generatePONumber();
+  }, [watchVendorId, watchPoDate, editingPO, form, open]);
 
   const createMutation = useMutation({
     mutationFn: (data: any) => apiRequest("POST", "/api/purchase-orders", data),
