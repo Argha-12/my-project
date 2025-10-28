@@ -1,0 +1,158 @@
+Create Purchase Order (PO) Management Tab for Ecotech Global Services CRM
+Project Goal
+
+Build a Purchase Order (PO) Creation Module in the Ecotech Global Services CRM, similar to the format currently used in Zoho Books.
+
+This module should allow authorized users to create, manage, and download Purchase Orders in PDF format with Ecotech’s branding and GST compliance.
+
+1️⃣ Tab Name
+
+→ “Purchase Orders”
+
+2️⃣ Module Purpose
+
+To streamline procurement by generating standardized Purchase Orders for vendors directly from the CRM, auto-numbered, GST-compliant, and ready for vendor email dispatch.
+
+3️⃣ Core Features
+🧾 Header Section
+
+PO Number — Auto-generated (e.g., PO-01172)
+
+PO Date — Calendar picker
+
+Vendor Name
+
+Vendor Address
+
+Vendor GSTIN
+
+Vendor Contact (optional)
+
+Deliver To — Default Ecotech branch with editable address
+
+Prepared By — Auto-filled from logged-in user
+
+Department / Project — Dropdown
+
+Status — Draft / Issued / Cancelled
+
+📋 Item & Description Section
+#	Item Description	Qty	Unit Rate	Amount
+1	Unified Threat Protection (UTP) License	1.00	20,380.00	20,380.00
+
+Features:
+
+Add / Remove item rows dynamically
+
+Auto-calculate line totals
+
+Auto-calculate subtotal, GST (IGST/CGST/SGST based on vendor state), and total amount
+
+Currency format: ₹ with comma separation
+
+💰 Summary Section
+Sub Total: ₹ 20,380.00  
+IGST (18%): ₹ 3,668.40  
+Total: ₹ 24,048.40
+
+⚙️ Terms & Conditions (Editable Template)
+Payment: 30 days from the date of billing
+Taxes: As applicable
+Delivery: Within 7 days
+
+🧾 Footer
+Authorized Signature
+----------------------------
+For Ecotech Global Services Pvt. Ltd.
+
+4️⃣ Data Model (Backend Schema)
+
+Table Name: purchase_orders
+
+Field Name	Type	Description
+id	Auto Increment	Unique record ID
+po_number	String	e.g., “PO-01172”
+po_date	Date	PO issue date
+vendor_name	String	Vendor’s company name
+vendor_address	Text	Full vendor address
+vendor_gstin	String	GSTIN
+deliver_to	Text	Delivery address
+deliver_gstin	String	Ecotech GSTIN
+items	JSON	Line items (description, qty, rate, amount)
+subtotal	Decimal	Pre-tax total
+tax_type	Enum	IGST / CGST-SGST
+tax_rate	Decimal	Default 18
+tax_amount	Decimal	Auto-calculated
+total_amount	Decimal	Subtotal + Tax
+payment_terms	String	e.g., “30 days from billing”
+delivery_terms	String	e.g., “7 days”
+remarks	Text	Notes
+status	Enum	Draft / Issued / Cancelled
+created_by	String	Username or ID
+created_at	Timestamp	Auto
+updated_at	Timestamp	Auto
+5️⃣ Automation & Workflow
+
+✅ Auto PO number generator: PO-[YYMM][Serial] (e.g., PO-2510-001)
+✅ Auto tax calculation based on vendor GSTIN (intra/inter-state)
+✅ Auto PDF generation using jsPDF or pdfmake with Ecotech branding
+✅ Direct email integration (Send PO to vendor via CRM)
+✅ Downloadable and printable format
+✅ Status tracker: Draft → Issued → Delivered → Closed
+
+6️⃣ Frontend UI Layout (React + Tailwind)
+
+Tabs inside “Purchase Orders” Page:
+
+Create New PO
+
+All POs (Table view) — searchable by vendor, date, amount
+
+PO Details View / Edit
+
+Reports — Total POs, total value, vendor analytics
+
+7️⃣ Example UI Components
+
+Header Card with Ecotech Logo, PO No., and Date
+
+Vendor Section (name, address, GSTIN)
+
+Deliver To Section (Ecotech address auto-filled)
+
+Line Item Table with dynamic rows
+
+Summary Block (Subtotal + Tax + Total)
+
+Terms Section (editable text)
+
+Buttons:
+
+Save Draft
+
+Issue PO
+
+Export PDF
+
+Email Vendor
+
+8️⃣ Branding
+
+Use Ecotech Global Services letterhead style as per the attached PDF:
+
+Ecotech Global Services Pvt. Ltd.
+CTI Road, P.O.-Netajighar, Dasnagar, Howrah, West Bengal 711108
+GSTIN: 19AAGFE4355C1ZL | Phone: 9674441098
+
+
+Footer repeats address and contact details.
+
+9️⃣ Prompt Summary for Replit AI
+
+Prompt for Replit:
+
+“Create a Purchase Order Management Tab inside Ecotech Global Services CRM, modeled on Zoho Books format.
+Include auto-PO numbering, vendor details, dynamic item rows, GST calculation, total summary, editable terms, and PDF export using jsPDF or pdfmake.
+Use React + Tailwind CSS for UI, and Node.js + Express + SQLite (or MongoDB) for backend.
+Include CRUD APIs (/api/purchase-orders) and show a dashboard list with filters.
+Default branding and layout must match the attached ‘PO-01172.pdf’ file.”

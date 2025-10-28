@@ -21,6 +21,7 @@ export const leaveStatusEnum = pgEnum("leave_status", ["Pending", "Approved", "R
 export const attendanceStatusEnum = pgEnum("attendance_status", ["Present", "Absent", "Half Day", "Late", "On Leave"]);
 export const assetStatusEnum = pgEnum("asset_status", ["Active", "Maintenance", "Retired", "Disposed"]);
 export const proposalStatusEnum = pgEnum("proposal_status", ["Draft", "Submitted", "Sent", "Accepted", "Rejected", "Revised"]);
+export const poStatusEnum = pgEnum("po_status", ["Draft", "Issued", "Cancelled"]);
 export const productServiceEnum = pgEnum("product_service", [
   "End point security",
   "Email Security",
@@ -353,6 +354,45 @@ export const proposalLineItems = pgTable("proposal_line_items", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
+// Purchase Orders table
+export const purchaseOrders = pgTable("purchase_orders", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  poNumber: text("po_number").notNull().unique(),
+  poDate: timestamp("po_date").notNull(),
+  vendorId: varchar("vendor_id").references(() => vendors.id),
+  vendorName: text("vendor_name").notNull(),
+  vendorAddress: text("vendor_address"),
+  vendorGstin: text("vendor_gstin"),
+  vendorContact: text("vendor_contact"),
+  deliverTo: text("deliver_to").default("Ecotech Global Services, HMP House, 4 Fairlie Place, 2nd Floor Room-228, Kolkata - 700001, GSTIN: 19AAGFE4355C1ZL"),
+  deliverGstin: text("deliver_gstin").default("19AAGFE4355C1ZL"),
+  preparedBy: varchar("prepared_by").references(() => users.id),
+  department: text("department"),
+  projectName: text("project_name"),
+  subtotal: decimal("subtotal", { precision: 15, scale: 2 }).notNull().default("0"),
+  taxType: text("tax_type").default("IGST"), // IGST or CGST-SGST
+  taxRate: decimal("tax_rate", { precision: 5, scale: 2 }).default("18"),
+  taxAmount: decimal("tax_amount", { precision: 15, scale: 2 }).default("0"),
+  total: decimal("total", { precision: 15, scale: 2 }).notNull().default("0"),
+  paymentTerms: text("payment_terms").default("30 days from the date of billing"),
+  deliveryTerms: text("delivery_terms").default("Within 7 days"),
+  remarks: text("remarks"),
+  status: poStatusEnum("status").notNull().default("Draft"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Purchase Order Items table
+export const purchaseOrderItems = pgTable("purchase_order_items", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  poId: varchar("po_id").references(() => purchaseOrders.id, { onDelete: "cascade" }).notNull(),
+  description: text("description").notNull(),
+  qty: decimal("qty", { precision: 10, scale: 2 }).notNull(),
+  rate: decimal("rate", { precision: 15, scale: 2 }).notNull(),
+  amount: decimal("amount", { precision: 15, scale: 2 }).notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
   assignedLeads: many(leads),
@@ -539,3 +579,25 @@ export type InsertProposal = z.infer<typeof insertProposalSchema>;
 
 export type ProposalLineItem = typeof proposalLineItems.$inferSelect;
 export type InsertProposalLineItem = z.infer<typeof insertProposalLineItemSchema>;
+
+export const insertPurchaseOrderSchema = createInsertSchema(purchaseOrders).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  poDate: z.preprocess((arg) => {
+    if (typeof arg === "string") return new Date(arg);
+    return arg;
+  }, z.date()),
+});
+
+export const insertPurchaseOrderItemSchema = createInsertSchema(purchaseOrderItems).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type PurchaseOrder = typeof purchaseOrders.$inferSelect;
+export type InsertPurchaseOrder = z.infer<typeof insertPurchaseOrderSchema>;
+
+export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
+export type InsertPurchaseOrderItem = z.infer<typeof insertPurchaseOrderItemSchema>;

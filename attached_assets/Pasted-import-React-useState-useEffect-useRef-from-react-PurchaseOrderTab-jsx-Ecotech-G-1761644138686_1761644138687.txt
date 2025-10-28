@@ -1,0 +1,180 @@
+import React, { useState, useEffect, useRef } from "react";
+
+// PurchaseOrderTab.jsx
+// Ecotech Global Services CRM - Purchase Order Module
+// Features:
+// - Auto PO Numbering
+// - Vendor + Deliver To Sections
+// - Dynamic Item Table
+// - Auto subtotal, tax, total
+// - Terms & Conditions
+// - PDF Export
+
+export default function PurchaseOrderTab({ currentUser }) {
+  const [poNumber, setPoNumber] = useState("");
+  const [poDate, setPoDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [vendorName, setVendorName] = useState("");
+  const [vendorAddress, setVendorAddress] = useState("");
+  const [vendorGstin, setVendorGstin] = useState("");
+  const [deliverTo, setDeliverTo] = useState(
+    "Ecotech Global Services, HMP House, 4 Fairlie Place, 2nd Floor Room-228, Kolkata - 700001, GSTIN: 19AAGFE4355C1ZL"
+  );
+  const [items, setItems] = useState([{ description: "", qty: 1, rate: 0, amount: 0 }]);
+  const [taxRate, setTaxRate] = useState(18);
+  const [paymentTerms, setPaymentTerms] = useState("30 days from the date of billing");
+  const [deliveryTerms, setDeliveryTerms] = useState("Within 7 days");
+  const [remarks, setRemarks] = useState("");
+  const [status, setStatus] = useState("Draft");
+  const containerRef = useRef(null);
+
+  // Auto-generate PO number
+  useEffect(() => {
+    const now = new Date();
+    const yy = now.getFullYear().toString().slice(-2);
+    const mm = String(now.getMonth() + 1).padStart(2, "0");
+    const random = Math.floor(1000 + Math.random() * 9000);
+    setPoNumber(`PO-${yy}${mm}-${random}`);
+  }, []);
+
+  function handleItemChange(i, field, value) {
+    setItems((prev) => {
+      const updated = [...prev];
+      updated[i][field] = value;
+      const qty = parseFloat(updated[i].qty) || 0;
+      const rate = parseFloat(updated[i].rate) || 0;
+      updated[i].amount = parseFloat((qty * rate).toFixed(2));
+      return updated;
+    });
+  }
+
+  function addRow() {
+    setItems([...items, { description: "", qty: 1, rate: 0, amount: 0 }]);
+  }
+
+  function removeRow(i) {
+    setItems(items.filter((_, idx) => idx !== i));
+  }
+
+  const subtotal = items.reduce((sum, item) => sum + (parseFloat(item.amount) || 0), 0);
+  const taxValue = parseFloat(((subtotal * taxRate) / 100).toFixed(2));
+  const total = parseFloat((subtotal + taxValue).toFixed(2));
+
+  async function exportToPDF() {
+    const { default: jsPDF } = await import("jspdf");
+    const html2canvas = (await import("html2canvas")).default;
+    const node = containerRef.current;
+    const canvas = await html2canvas(node, { scale: 2 });
+    const imgData = canvas.toDataURL("image/png");
+    const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+    const pdfWidth = pdf.internal.pageSize.getWidth();
+    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+    pdf.addImage(imgData, "PNG", 0, 0, pdfWidth, pdfHeight);
+    pdf.save(`${poNumber}.pdf`);
+  }
+
+  return (
+    <div className="p-6 bg-gray-50 min-h-screen">
+      <div className="max-w-6xl mx-auto bg-white rounded-lg shadow p-6" ref={containerRef}>
+        <div className="flex justify-between items-start mb-4">
+          <div>
+            <h2 className="text-2xl font-semibold">Purchase Order</h2>
+            <p className="text-sm text-gray-600">Generate and manage vendor purchase orders</p>
+          </div>
+          <div className="text-right">
+            <p className="text-gray-500 text-sm">PO Number</p>
+            <p className="font-semibold font-mono">{poNumber}</p>
+            <p className="text-sm text-gray-500 mt-2">Status: {status}</p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 border-b pb-4 mb-4">
+          <div>
+            <label className="block text-sm font-medium">PO Date</label>
+            <input type="date" value={poDate} onChange={(e) => setPoDate(e.target.value)} className="mt-1 border rounded p-2 w-full" />
+
+            <label className="block text-sm font-medium mt-3">Vendor Name</label>
+            <input value={vendorName} onChange={(e) => setVendorName(e.target.value)} placeholder="Vendor Company Name" className="mt-1 border rounded p-2 w-full" />
+
+            <label className="block text-sm font-medium mt-3">Vendor Address</label>
+            <textarea value={vendorAddress} onChange={(e) => setVendorAddress(e.target.value)} className="mt-1 border rounded p-2 w-full" rows={3} />
+
+            <label className="block text-sm font-medium mt-3">Vendor GSTIN</label>
+            <input value={vendorGstin} onChange={(e) => setVendorGstin(e.target.value)} className="mt-1 border rounded p-2 w-full" />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium">Deliver To</label>
+            <textarea value={deliverTo} onChange={(e) => setDeliverTo(e.target.value)} className="mt-1 border rounded p-2 w-full" rows={5} />
+
+            <label className="block text-sm font-medium mt-3">Prepared By</label>
+            <input value={currentUser?.name || "Deb Chakrabarty"} readOnly className="mt-1 border rounded p-2 w-full bg-gray-100" />
+          </div>
+        </div>
+
+        <div className="mb-4">
+          <h3 className="text-lg font-semibold mb-2">Item & Description</h3>
+          <table className="min-w-full border divide-y divide-gray-200">
+            <thead className="bg-gray-100">
+              <tr>
+                <th className="px-3 py-2 text-left text-xs font-medium">Description</th>
+                <th className="px-3 py-2 text-right text-xs font-medium">Qty</th>
+                <th className="px-3 py-2 text-right text-xs font-medium">Rate</th>
+                <th className="px-3 py-2 text-right text-xs font-medium">Amount</th>
+                <th className="px-3 py-2 text-center text-xs font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((item, i) => (
+                <tr key={i}>
+                  <td className="px-3 py-2"><input value={item.description} onChange={(e) => handleItemChange(i, "description", e.target.value)} className="border rounded p-1 w-full text-sm" placeholder="Item description" /></td>
+                  <td className="px-3 py-2 text-right"><input value={item.qty} onChange={(e) => handleItemChange(i, "qty", e.target.value)} className="border rounded p-1 w-full text-right text-sm" /></td>
+                  <td className="px-3 py-2 text-right"><input value={item.rate} onChange={(e) => handleItemChange(i, "rate", e.target.value)} className="border rounded p-1 w-full text-right text-sm" /></td>
+                  <td className="px-3 py-2 text-right text-sm">₹ {item.amount.toLocaleString()}</td>
+                  <td className="px-3 py-2 text-center"><button onClick={() => removeRow(i)} className="bg-red-600 text-white text-xs px-2 py-1 rounded">Remove</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <button onClick={addRow} className="mt-3 px-3 py-1 bg-green-600 text-white rounded text-sm">+ Add Row</button>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+          <div className="md:col-span-2 bg-gray-50 rounded p-4">
+            <h4 className="font-semibold mb-2">Terms & Conditions</h4>
+            <textarea value={`Payment: ${paymentTerms}\nTaxes: As applicable\nDelivery: ${deliveryTerms}`} readOnly rows={5} className="border rounded p-2 w-full text-sm bg-white" />
+            <div className="mt-3">
+              <label className="block text-sm font-medium">Remarks</label>
+              <textarea value={remarks} onChange={(e) => setRemarks(e.target.value)} rows={3} className="border rounded p-2 w-full text-sm" />
+            </div>
+          </div>
+          <div className="bg-gray-50 rounded p-4">
+            <div className="flex justify-between text-sm mb-2">
+              <span>Sub Total</span>
+              <span>₹ {subtotal.toLocaleString()}</span>
+            </div>
+            <div className="flex justify-between text-sm mb-2">
+              <span>IGST ({taxRate}%)</span>
+              <span>₹ {taxValue.toLocaleString()}</span>
+            </div>
+            <div className="flex justify-between text-base font-semibold border-t pt-2">
+              <span>Total</span>
+              <span>₹ {total.toLocaleString()}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex justify-end space-x-3">
+          <button onClick={() => setStatus("Draft")} className="px-4 py-2 bg-gray-200 rounded">Save Draft</button>
+          <button onClick={() => setStatus("Issued")} className="px-4 py-2 bg-blue-600 text-white rounded">Issue PO</button>
+          <button onClick={exportToPDF} className="px-4 py-2 bg-indigo-600 text-white rounded">Export PDF</button>
+        </div>
+
+        <div className="text-xs text-gray-600 border-t pt-4 mt-6">
+          <div className="font-semibold">Ecotech Global Services Pvt. Ltd.</div>
+          <div>CTI Road, P.O.-Netajighar, Dasnagar, Howrah, West Bengal 711108</div>
+          <div>GSTIN: 19AAGFE4355C1ZL | Phone: 9674441098</div>
+        </div>
+      </div>
+    </div>
+  );
+}
