@@ -1,4 +1,4 @@
-import { Home, Users, Ticket, CheckSquare, Receipt, Briefcase, Calendar, Clock, BarChart3, UserCircle, Settings, LogOut, Package, Building2, Laptop } from "lucide-react";
+import { Home, Users, Ticket, CheckSquare, Receipt, Briefcase, Calendar, Clock, BarChart3, UserCircle, Settings, LogOut, Package, Building2, Laptop, FileText } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import {
@@ -91,6 +91,12 @@ const menuItems = [
     url: "/it-assets",
     icon: Laptop,
     testId: "link-it-assets",
+  },
+  {
+    title: "Proposals",
+    url: "/proposals",
+    icon: FileText,
+    testId: "link-proposals",
   },
 ];
 
