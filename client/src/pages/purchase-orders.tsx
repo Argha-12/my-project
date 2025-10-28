@@ -9,6 +9,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type PurchaseOrder, type PurchaseOrderItem, type Vendor } from "@shared/schema";
@@ -110,6 +111,7 @@ export default function PurchaseOrders() {
   const [lineItems, setLineItems] = useState<LineItem[]>([{ description: "", qty: "", rate: "", amount: 0 }]);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("All");
+  const [sameAsVendorAddress, setSameAsVendorAddress] = useState(false);
   const { toast } = useToast();
   const { user } = useAuth();
 
@@ -185,9 +187,24 @@ export default function PurchaseOrders() {
         form.setValue("vendorAddress", selectedVendor.address || "");
         form.setValue("vendorGstin", selectedVendor.gstin || "");
         form.setValue("vendorContact", selectedVendor.contactName || "");
+        
+        // If "Same as vendor address" is checked, also update delivery address
+        if (sameAsVendorAddress) {
+          form.setValue("deliverTo", selectedVendor.address || "");
+        }
       }
     }
-  }, [watchVendorId, vendors, form]);
+  }, [watchVendorId, vendors, form, sameAsVendorAddress]);
+  
+  // Handle "Same as vendor address" checkbox
+  useEffect(() => {
+    if (sameAsVendorAddress && watchVendorId && vendors) {
+      const selectedVendor = vendors.find(v => v.id === watchVendorId);
+      if (selectedVendor) {
+        form.setValue("deliverTo", selectedVendor.address || "");
+      }
+    }
+  }, [sameAsVendorAddress, watchVendorId, vendors, form]);
 
   // Auto-generate PO number when date changes or dialog opens
   useEffect(() => {
@@ -387,6 +404,7 @@ export default function PurchaseOrders() {
     setEditingPO(null);
     form.reset();
     setLineItems([{ description: "", qty: "", rate: "", amount: 0 }]);
+    setSameAsVendorAddress(false);
   };
 
   async function exportToPDF() {
@@ -759,12 +777,32 @@ export default function PurchaseOrders() {
                     <FormItem>
                       <FormLabel>Delivery Address *</FormLabel>
                       <FormControl>
-                        <Textarea {...field} rows={3} data-testid="input-deliver-to" />
+                        <Textarea 
+                          {...field} 
+                          rows={3} 
+                          data-testid="input-deliver-to"
+                          disabled={sameAsVendorAddress}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
+                
+                <div className="flex items-center space-x-2">
+                  <Checkbox 
+                    id="same-vendor-address" 
+                    checked={sameAsVendorAddress}
+                    onCheckedChange={(checked) => setSameAsVendorAddress(checked as boolean)}
+                    data-testid="checkbox-same-vendor-address"
+                  />
+                  <label
+                    htmlFor="same-vendor-address"
+                    className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+                  >
+                    Same as Vendor Address
+                  </label>
+                </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
