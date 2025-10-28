@@ -23,6 +23,7 @@ import Products from "@/pages/products";
 import Vendors from "@/pages/vendors";
 import ITAssets from "@/pages/it-assets";
 import Proposals from "@/pages/proposals";
+import PurchaseOrders from "@/pages/purchase-orders";
 import UserManagement from "@/pages/user-management";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
@@ -100,6 +101,9 @@ function Router() {
       </Route>
       <Route path="/proposals">
         <ProtectedRoute component={Proposals} />
+      </Route>
+      <Route path="/purchase-orders">
+        <ProtectedRoute component={PurchaseOrders} />
       </Route>
       <Route path="/user-management">
         <ProtectedRoute component={UserManagement} />
