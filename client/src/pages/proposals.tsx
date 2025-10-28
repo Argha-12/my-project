@@ -16,7 +16,7 @@ import { type Proposal, type ProposalLineItem } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
-import { Plus, FileText, Pencil, Trash2, Download, Building2, Calendar, User, DollarSign, X } from "lucide-react";
+import { Plus, FileText, Pencil, Trash2, Download, Building2, Calendar, User, DollarSign, X, Eye } from "lucide-react";
 import { z } from "zod";
 import { format } from "date-fns";
 
@@ -57,7 +57,9 @@ const statusColors = {
 
 export default function Proposals() {
   const [open, setOpen] = useState(false);
+  const [viewOpen, setViewOpen] = useState(false);
   const [editingProposal, setEditingProposal] = useState<(Proposal & { lineItems?: ProposalLineItem[] }) | null>(null);
+  const [viewingProposal, setViewingProposal] = useState<(Proposal & { lineItems?: ProposalLineItem[] }) | null>(null);
   const [lineItems, setLineItems] = useState<LineItem[]>([{ partNo: "", item: "", unitPrice: "", qty: "", total: 0 }]);
   const { toast } = useToast();
   const { user } = useAuth();
@@ -254,6 +256,43 @@ export default function Proposals() {
         description: "Failed to load proposal details", 
         variant: "destructive" 
         });
+    }
+  };
+
+  const handleView = async (proposal: Proposal) => {
+    try {
+      const lineItemsResponse = await fetch(`/api/proposals/${proposal.id}/line-items`, {
+        credentials: "include",
+      });
+      
+      if (!lineItemsResponse.ok) {
+        toast({ 
+          title: "Error", 
+          description: "Failed to load proposal line items", 
+          variant: "destructive" 
+        });
+        return;
+      }
+      
+      const items = await lineItemsResponse.json();
+      
+      if (!Array.isArray(items)) {
+        toast({ 
+          title: "Error", 
+          description: "Invalid line items data", 
+          variant: "destructive" 
+        });
+        return;
+      }
+      
+      setViewingProposal({ ...proposal, lineItems: items });
+      setViewOpen(true);
+    } catch (error) {
+      toast({ 
+        title: "Error", 
+        description: "Failed to load proposal details", 
+        variant: "destructive" 
+      });
     }
   };
 
@@ -857,26 +896,36 @@ export default function Proposals() {
                       </Badge>
                     </div>
                   </div>
-                  {user?.role === "Admin" && (
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleEdit(proposal)}
-                        data-testid={`button-edit-${proposal.id}`}
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        onClick={() => handleDelete(proposal.id, proposal.proposalNo)}
-                        data-testid={`button-delete-${proposal.id}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  )}
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => handleView(proposal)}
+                      data-testid={`button-view-${proposal.id}`}
+                    >
+                      <Eye className="h-4 w-4" />
+                    </Button>
+                    {user?.role === "Admin" && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleEdit(proposal)}
+                          data-testid={`button-edit-${proposal.id}`}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => handleDelete(proposal.id, proposal.proposalNo)}
+                          data-testid={`button-delete-${proposal.id}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
@@ -911,6 +960,172 @@ export default function Proposals() {
           ))}
         </div>
       )}
+
+      {/* View Proposal Dialog */}
+      <Dialog open={viewOpen} onOpenChange={setViewOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>View Proposal</DialogTitle>
+          </DialogHeader>
+          {viewingProposal && (
+            <div className="space-y-6">
+              {/* Proposal Header */}
+              <div className="p-4 bg-muted rounded-lg space-y-2">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Proposal No</p>
+                    <p className="font-mono font-bold text-lg">{viewingProposal.proposalNo}</p>
+                  </div>
+                  <Badge className={statusColors[viewingProposal.status as keyof typeof statusColors]}>
+                    {viewingProposal.status}
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-2 gap-4 pt-2">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Date</p>
+                    <p>{format(new Date(viewingProposal.proposalDate), "PPP")}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm text-muted-foreground">Validity</p>
+                    <p>{viewingProposal.validity}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Client Information */}
+              <div className="space-y-3">
+                <h3 className="font-semibold text-base flex items-center gap-2">
+                  <Building2 className="h-4 w-4" />
+                  Client Information
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 border rounded-lg">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Client Name</p>
+                    <p className="font-medium">{viewingProposal.clientName}</p>
+                  </div>
+                  {viewingProposal.clientAddress && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Address</p>
+                      <p>{viewingProposal.clientAddress}</p>
+                    </div>
+                  )}
+                  {viewingProposal.contactPerson && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Contact Person</p>
+                      <p>{viewingProposal.contactPerson}</p>
+                    </div>
+                  )}
+                  {viewingProposal.contactPhone && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Phone</p>
+                      <p>{viewingProposal.contactPhone}</p>
+                    </div>
+                  )}
+                  {viewingProposal.contactEmail && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Email</p>
+                      <p>{viewingProposal.contactEmail}</p>
+                    </div>
+                  )}
+                  <div className="md:col-span-2">
+                    <p className="text-sm text-muted-foreground">Subject</p>
+                    <p className="font-medium">{viewingProposal.subject}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Line Items */}
+              <div className="space-y-3">
+                <h3 className="font-semibold text-base flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  Line Items
+                </h3>
+                <div className="border rounded-lg overflow-hidden">
+                  <table className="w-full">
+                    <thead className="bg-muted">
+                      <tr>
+                        <th className="px-4 py-2 text-left text-sm font-semibold">Part No</th>
+                        <th className="px-4 py-2 text-left text-sm font-semibold">Item Description</th>
+                        <th className="px-4 py-2 text-right text-sm font-semibold">Unit Price</th>
+                        <th className="px-4 py-2 text-right text-sm font-semibold">Qty</th>
+                        <th className="px-4 py-2 text-right text-sm font-semibold">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {viewingProposal.lineItems?.map((item, idx) => (
+                        <tr key={idx} className="border-t">
+                          <td className="px-4 py-2 text-sm">{item.partNo}</td>
+                          <td className="px-4 py-2 text-sm">{item.item}</td>
+                          <td className="px-4 py-2 text-sm text-right">
+                            ₹{Number(item.unitPrice).toLocaleString("en-IN")}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-right">{item.qty}</td>
+                          <td className="px-4 py-2 text-sm text-right font-medium">
+                            ₹{Number(item.total).toLocaleString("en-IN")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="border-t bg-muted/50">
+                      <tr>
+                        <td colSpan={4} className="px-4 py-2 text-sm font-semibold text-right">
+                          Subtotal:
+                        </td>
+                        <td className="px-4 py-2 text-sm text-right font-semibold">
+                          ₹{Number(viewingProposal.subtotal).toLocaleString("en-IN")}
+                        </td>
+                      </tr>
+                      {viewingProposal.gstApplicable && (
+                        <tr>
+                          <td colSpan={4} className="px-4 py-2 text-sm font-semibold text-right">
+                            GST ({viewingProposal.gstRate}%):
+                          </td>
+                          <td className="px-4 py-2 text-sm text-right font-semibold">
+                            ₹{Number(viewingProposal.gstValue).toLocaleString("en-IN")}
+                          </td>
+                        </tr>
+                      )}
+                      <tr className="border-t">
+                        <td colSpan={4} className="px-4 py-3 text-base font-bold text-right">
+                          Total:
+                        </td>
+                        <td className="px-4 py-3 text-base text-right font-bold">
+                          ₹{Number(viewingProposal.total).toLocaleString("en-IN")}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+
+              {/* Terms and Conditions */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 border rounded-lg">
+                  <p className="text-sm text-muted-foreground mb-2">Payment Terms</p>
+                  <p className="text-sm">{viewingProposal.paymentTerms}</p>
+                </div>
+                <div className="p-4 border rounded-lg">
+                  <p className="text-sm text-muted-foreground mb-2">Delivery Terms</p>
+                  <p className="text-sm">{viewingProposal.deliveryTerms}</p>
+                </div>
+              </div>
+
+              {viewingProposal.remarks && (
+                <div className="p-4 border rounded-lg">
+                  <p className="text-sm text-muted-foreground mb-2">Remarks</p>
+                  <p className="text-sm">{viewingProposal.remarks}</p>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-4 border-t">
+                <Button variant="outline" onClick={() => setViewOpen(false)}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

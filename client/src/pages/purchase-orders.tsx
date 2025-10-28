@@ -15,7 +15,7 @@ import { type PurchaseOrder, type PurchaseOrderItem, type Vendor } from "@shared
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
-import { Plus, FileText, Pencil, Trash2, Download, Building2, Calendar, User, X } from "lucide-react";
+import { Plus, FileText, Pencil, Trash2, Download, Building2, Calendar, User, X, Eye } from "lucide-react";
 import { z } from "zod";
 import { format } from "date-fns";
 
@@ -54,7 +54,9 @@ const statusColors = {
 
 export default function PurchaseOrders() {
   const [open, setOpen] = useState(false);
+  const [viewOpen, setViewOpen] = useState(false);
   const [editingPO, setEditingPO] = useState<(PurchaseOrder & { items?: PurchaseOrderItem[] }) | null>(null);
+  const [viewingPO, setViewingPO] = useState<(PurchaseOrder & { items?: PurchaseOrderItem[] }) | null>(null);
   const [lineItems, setLineItems] = useState<LineItem[]>([{ description: "", qty: "", rate: "", amount: 0 }]);
   const { toast } = useToast();
   const { user } = useAuth();
@@ -255,6 +257,20 @@ export default function PurchaseOrders() {
       })));
       
       setOpen(true);
+    } catch (error) {
+      toast({ 
+        title: "Error", 
+        description: "Failed to load purchase order details", 
+        variant: "destructive" 
+      });
+    }
+  };
+
+  const handleView = async (po: PurchaseOrder) => {
+    try {
+      const items: PurchaseOrderItem[] = await apiRequest("GET", `/api/purchase-orders/${po.id}/items`);
+      setViewingPO({ ...po, items });
+      setViewOpen(true);
     } catch (error) {
       toast({ 
         title: "Error", 
@@ -933,6 +949,14 @@ export default function PurchaseOrders() {
                       <Button
                         variant="ghost"
                         size="icon"
+                        onClick={() => handleView(po)}
+                        data-testid={`button-view-${po.id}`}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={() => handleEdit(po)}
                         data-testid={`button-edit-${po.id}`}
                       >
@@ -956,6 +980,183 @@ export default function PurchaseOrders() {
           })
         )}
       </div>
+
+      {/* View Purchase Order Dialog */}
+      <Dialog open={viewOpen} onOpenChange={setViewOpen}>
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>View Purchase Order</DialogTitle>
+          </DialogHeader>
+          {viewingPO && (
+            <div className="space-y-6">
+              {/* PO Header */}
+              <div className="p-4 bg-muted rounded-lg space-y-2">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Purchase Order No</p>
+                    <p className="font-mono font-bold text-lg">{viewingPO.poNumber}</p>
+                  </div>
+                  <Badge className={statusColors[viewingPO.status as keyof typeof statusColors]}>
+                    {viewingPO.status}
+                  </Badge>
+                </div>
+                <div className="grid grid-cols-2 gap-4 pt-2">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Date</p>
+                    <p>{format(new Date(viewingPO.poDate), "PPP")}</p>
+                  </div>
+                  {viewingPO.department && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Department</p>
+                      <p>{viewingPO.department}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Vendor Information */}
+              <div className="space-y-3">
+                <h3 className="font-semibold text-base flex items-center gap-2">
+                  <Building2 className="h-4 w-4" />
+                  Vendor Information
+                </h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 border rounded-lg">
+                  <div>
+                    <p className="text-sm text-muted-foreground">Vendor Name</p>
+                    <p className="font-medium">{viewingPO.vendorName}</p>
+                  </div>
+                  {viewingPO.vendorAddress && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Address</p>
+                      <p>{viewingPO.vendorAddress}</p>
+                    </div>
+                  )}
+                  {viewingPO.vendorGstin && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">GSTIN</p>
+                      <p className="font-mono">{viewingPO.vendorGstin}</p>
+                    </div>
+                  )}
+                  {viewingPO.vendorContact && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Contact</p>
+                      <p>{viewingPO.vendorContact}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Delivery Information */}
+              <div className="space-y-3">
+                <h3 className="font-semibold text-base">Delivery Information</h3>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 p-4 border rounded-lg">
+                  <div className="md:col-span-2">
+                    <p className="text-sm text-muted-foreground">Deliver To</p>
+                    <p>{viewingPO.deliverTo}</p>
+                  </div>
+                  {viewingPO.deliverGstin && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Delivery GSTIN</p>
+                      <p className="font-mono">{viewingPO.deliverGstin}</p>
+                    </div>
+                  )}
+                  {viewingPO.projectName && (
+                    <div>
+                      <p className="text-sm text-muted-foreground">Project Name</p>
+                      <p>{viewingPO.projectName}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Line Items */}
+              <div className="space-y-3">
+                <h3 className="font-semibold text-base flex items-center gap-2">
+                  <FileText className="h-4 w-4" />
+                  Line Items
+                </h3>
+                <div className="border rounded-lg overflow-hidden">
+                  <table className="w-full">
+                    <thead className="bg-muted">
+                      <tr>
+                        <th className="px-4 py-2 text-left text-sm font-semibold">Description</th>
+                        <th className="px-4 py-2 text-right text-sm font-semibold">Qty</th>
+                        <th className="px-4 py-2 text-right text-sm font-semibold">Rate</th>
+                        <th className="px-4 py-2 text-right text-sm font-semibold">Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {viewingPO.items?.map((item, idx) => (
+                        <tr key={idx} className="border-t">
+                          <td className="px-4 py-2 text-sm">{item.description}</td>
+                          <td className="px-4 py-2 text-sm text-right">{item.qty}</td>
+                          <td className="px-4 py-2 text-sm text-right">
+                            ₹{Number(item.rate).toLocaleString("en-IN")}
+                          </td>
+                          <td className="px-4 py-2 text-sm text-right font-medium">
+                            ₹{Number(item.amount).toLocaleString("en-IN")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot className="border-t bg-muted/50">
+                      <tr>
+                        <td colSpan={3} className="px-4 py-2 text-sm font-semibold text-right">
+                          Subtotal:
+                        </td>
+                        <td className="px-4 py-2 text-sm text-right font-semibold">
+                          ₹{Number(viewingPO.subtotal).toLocaleString("en-IN")}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td colSpan={3} className="px-4 py-2 text-sm font-semibold text-right">
+                          {viewingPO.taxType} ({viewingPO.taxRate}%):
+                        </td>
+                        <td className="px-4 py-2 text-sm text-right font-semibold">
+                          ₹{Number(viewingPO.taxValue).toLocaleString("en-IN")}
+                        </td>
+                      </tr>
+                      <tr className="border-t">
+                        <td colSpan={3} className="px-4 py-3 text-base font-bold text-right">
+                          Total:
+                        </td>
+                        <td className="px-4 py-3 text-base text-right font-bold">
+                          ₹{Number(viewingPO.total).toLocaleString("en-IN")}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </div>
+
+              {/* Terms and Conditions */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-4 border rounded-lg">
+                  <p className="text-sm text-muted-foreground mb-2">Payment Terms</p>
+                  <p className="text-sm">{viewingPO.paymentTerms}</p>
+                </div>
+                <div className="p-4 border rounded-lg">
+                  <p className="text-sm text-muted-foreground mb-2">Delivery Terms</p>
+                  <p className="text-sm">{viewingPO.deliveryTerms}</p>
+                </div>
+              </div>
+
+              {viewingPO.remarks && (
+                <div className="p-4 border rounded-lg">
+                  <p className="text-sm text-muted-foreground mb-2">Remarks</p>
+                  <p className="text-sm">{viewingPO.remarks}</p>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-4 border-t">
+                <Button variant="outline" onClick={() => setViewOpen(false)}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
