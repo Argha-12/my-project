@@ -631,7 +631,7 @@ export default function PurchaseOrders() {
       
       const totalsX = rightMargin - 80;
       const labelsX = totalsX - 120;
-      const currencyX = totalsX - 25;
+      const currencyX = totalsX - 50;
       
       pdf.text("Subtotal:", labelsX, yPos);
       pdf.text("INR", currencyX, yPos);
