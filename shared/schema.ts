@@ -501,6 +501,11 @@ export const insertAttendanceSchema = createInsertSchema(attendance).omit({
 export const insertCustomerSchema = createInsertSchema(customers).omit({
   id: true,
   createdAt: true,
+}).extend({
+  turnover: z.union([z.string(), z.number()]).optional().nullable().transform(val => {
+    if (val === "" || val === null || val === undefined) return null;
+    return typeof val === "string" ? parseFloat(val) : val;
+  }),
 });
 
 export const insertApprovalHistorySchema = createInsertSchema(approvalHistory).omit({
