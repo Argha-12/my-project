@@ -10,14 +10,15 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertCustomerSchema, type Customer } from "@shared/schema";
+import { insertCustomerSchema, type Customer, type Ticket } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, Building2, Mail, Phone, MapPin, Download, Upload, FileDown, DollarSign, FileText } from "lucide-react";
+import { Plus, Pencil, Trash2, Building2, Mail, Phone, MapPin, Download, Upload, FileDown, DollarSign, FileText, History, Clock } from "lucide-react";
 import { exportToCSV } from "@/lib/csvExport";
 import { canUserExport } from "@/lib/exportPermissions";
 import { useAuth } from "@/lib/auth";
 import Papa from "papaparse";
+import { format } from "date-fns";
 
 const registrationTypes = ["Customer", "Vendor", "Both"];
 const businessEntityTypes = ["Proprietorship", "Partnership", "Private Limited", "Public Limited", "LLP", "NGO", "Government"];
@@ -27,6 +28,8 @@ const statuses = ["Pending", "Active", "Inactive", "Suspended"];
 export default function Customers() {
   const [open, setOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
   const { user } = useAuth();
@@ -34,6 +37,18 @@ export default function Customers() {
 
   const { data: customers, isLoading } = useQuery<Customer[]>({
     queryKey: ["/api/customers"],
+  });
+
+  const { data: customerTickets, isLoading: ticketsLoading } = useQuery<Ticket[]>({
+    queryKey: ["/api/customers", selectedCustomerId, "tickets"],
+    enabled: !!selectedCustomerId && historyOpen,
+    queryFn: async () => {
+      const response = await fetch(`/api/customers/${selectedCustomerId}/tickets`, {
+        credentials: "include",
+      });
+      if (!response.ok) throw new Error("Failed to fetch customer tickets");
+      return response.json();
+    },
   });
 
   const form = useForm({
@@ -164,6 +179,11 @@ export default function Customers() {
     if (confirm(`Are you sure you want to delete "${companyName}"?`)) {
       deleteMutation.mutate(id);
     }
+  };
+
+  const handleViewHistory = (customerId: string) => {
+    setSelectedCustomerId(customerId);
+    setHistoryOpen(true);
   };
 
   const handleExport = () => {
@@ -813,11 +833,99 @@ export default function Customers() {
                     </div>
                   </div>
                 )}
+                <div className="pt-3 border-t mt-3">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => handleViewHistory(customer.id)}
+                    data-testid={`button-history-${customer.id}`}
+                  >
+                    <History className="h-4 w-4 mr-2" />
+                    View Support History
+                  </Button>
+                </div>
               </CardContent>
             </Card>
           ))}
         </div>
       )}
+
+      {/* Support History Dialog */}
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              Support History - {customers?.find(c => c.id === selectedCustomerId)?.companyName}
+            </DialogTitle>
+          </DialogHeader>
+          {ticketsLoading ? (
+            <div className="text-center py-8 text-muted-foreground">Loading support history...</div>
+          ) : !customerTickets || customerTickets.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Clock className="w-16 h-16 mx-auto mb-4 opacity-20" />
+              <p>No support tickets found for this customer</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="text-sm text-muted-foreground mb-4">
+                Total Tickets: <span className="font-semibold text-foreground">{customerTickets.length}</span>
+              </div>
+              {customerTickets.map((ticket, index) => (
+                <Card key={ticket.id} className="hover-elevate">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2 mb-2">
+                          <Badge variant="outline" className="font-mono text-xs">
+                            #{customerTickets.length - index}
+                          </Badge>
+                          {ticket.ticketNumber && (
+                            <Badge variant="secondary" className="font-mono text-xs">
+                              {ticket.ticketNumber}
+                            </Badge>
+                          )}
+                          <Badge 
+                            variant={
+                              ticket.status === "Closed" ? "default" :
+                              ticket.status === "Resolved" ? "default" :
+                              ticket.status === "In Progress" ? "secondary" : "outline"
+                            }
+                          >
+                            {ticket.status}
+                          </Badge>
+                          <Badge
+                            variant={
+                              ticket.priority === "Critical" || ticket.priority === "High" ? "destructive" :
+                              ticket.priority === "Medium" ? "secondary" : "outline"
+                            }
+                          >
+                            {ticket.priority}
+                          </Badge>
+                        </div>
+                        <CardTitle className="text-base">{ticket.title}</CardTitle>
+                        <p className="text-sm text-muted-foreground mt-1">{ticket.issueCategory}</p>
+                      </div>
+                      <div className="text-sm text-muted-foreground text-right">
+                        {ticket.createdAt && format(new Date(ticket.createdAt), "dd MMM yyyy")}
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="text-sm space-y-2">
+                    <p className="text-muted-foreground">{ticket.description}</p>
+                    {ticket.productService && (
+                      <div className="text-xs">
+                        <span className="text-muted-foreground">Product/Service: </span>
+                        <span className="font-medium">{ticket.productService}</span>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
