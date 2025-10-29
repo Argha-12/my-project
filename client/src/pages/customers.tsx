@@ -62,9 +62,6 @@ export default function Customers() {
       turnover: "",
       businessCategory: "",
       status: "Pending",
-      createdBy: null,
-      verifiedBy: null,
-      verifiedAt: null,
     },
   });
 
@@ -159,9 +156,6 @@ export default function Customers() {
       turnover: customer.turnover ? String(customer.turnover) : "",
       businessCategory: customer.businessCategory as any,
       status: customer.status as any,
-      createdBy: customer.createdBy || null,
-      verifiedBy: customer.verifiedBy || null,
-      verifiedAt: customer.verifiedAt || null,
     });
     setOpen(true);
   };
