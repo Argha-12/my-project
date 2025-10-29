@@ -121,12 +121,17 @@ export default function Tickets() {
         // Fetch ticket number from backend
         const fetchTicketNumber = async () => {
           try {
+            const token = localStorage.getItem("token");
+            const headers: Record<string, string> = {
+              "Content-Type": "application/json",
+            };
+            if (token) {
+              headers["Authorization"] = `Bearer ${token}`;
+            }
+            
             const response = await fetch(`/api/tickets/generate-number/${watchCustomerId}`, {
               method: "GET",
-              credentials: "include",
-              headers: {
-                "Content-Type": "application/json",
-              },
+              headers,
             });
             if (response.ok) {
               const data = await response.json();

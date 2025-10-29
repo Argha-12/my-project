@@ -43,8 +43,14 @@ export default function Customers() {
     queryKey: ["/api/customers", selectedCustomerId, "tickets"],
     enabled: !!selectedCustomerId && historyOpen,
     queryFn: async () => {
+      const token = localStorage.getItem("token");
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+      
       const response = await fetch(`/api/customers/${selectedCustomerId}/tickets`, {
-        credentials: "include",
+        headers,
       });
       if (!response.ok) throw new Error("Failed to fetch customer tickets");
       return response.json();
