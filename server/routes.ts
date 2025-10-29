@@ -1341,14 +1341,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const today = new Date();
       const dateStr = `${String(today.getDate()).padStart(2, '0')}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getFullYear()).slice(-2)}`;
 
-      // Get all POs for this vendor with today's date pattern
+      // Get all POs for this vendor (regardless of date) to maintain continuous sequence
       const allPOs = await storage.getAllPurchaseOrders();
-      const prefix = `PO_${vendorShortName}_${dateStr}_`;
-      const todayPOs = allPOs.filter(po => po.poNumber.startsWith(prefix));
+      const vendorPrefix = `PO_${vendorShortName}_`;
+      const vendorPOs = allPOs.filter(po => po.poNumber.startsWith(vendorPrefix));
 
-      // Extract numbers and find the highest
+      // Extract serial numbers and find the highest for continuous numbering
       let maxNumber = 0;
-      todayPOs.forEach(po => {
+      vendorPOs.forEach(po => {
         const match = po.poNumber.match(/_(\d{4})$/);
         if (match) {
           const num = parseInt(match[1]);
@@ -1358,9 +1358,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      // Generate next number
+      // Generate next sequential number (continuous, not date-based)
       const nextNumber = String(maxNumber + 1).padStart(4, '0');
-      const poNumber = `${prefix}${nextNumber}`;
+      const poNumber = `PO_${vendorShortName}_${dateStr}_${nextNumber}`;
 
       res.json({ poNumber });
     } catch (error) {
