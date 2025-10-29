@@ -1341,14 +1341,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const today = new Date();
       const dateStr = `${String(today.getDate()).padStart(2, '0')}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getFullYear()).slice(-2)}`;
 
-      // Get all POs for this vendor (regardless of date) to maintain continuous sequence
+      // Get all POs across ALL vendors to maintain GLOBAL continuous sequence
       const allPOs = await storage.getAllPurchaseOrders();
-      const vendorPrefix = `PO_${vendorShortName}_`;
-      const vendorPOs = allPOs.filter(po => po.poNumber.startsWith(vendorPrefix));
 
-      // Extract serial numbers and find the highest for continuous numbering
+      // Extract serial numbers from ALL POs and find the highest for global continuous numbering
       let maxNumber = 0;
-      vendorPOs.forEach(po => {
+      allPOs.forEach(po => {
         const match = po.poNumber.match(/_(\d{4})$/);
         if (match) {
           const num = parseInt(match[1]);
@@ -1358,7 +1356,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       });
 
-      // Generate next sequential number (continuous, not date-based)
+      // Generate next sequential number (globally continuous across all vendors)
       const nextNumber = String(maxNumber + 1).padStart(4, '0');
       const poNumber = `PO_${vendorShortName}_${dateStr}_${nextNumber}`;
 

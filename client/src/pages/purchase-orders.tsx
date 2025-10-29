@@ -631,34 +631,34 @@ export default function PurchaseOrders() {
       
       const totalsX = rightMargin - 80;
       const labelsX = totalsX - 120;
-      const rsX = totalsX - 20;
+      const currencyX = totalsX - 25;
       
       pdf.text("Subtotal:", labelsX, yPos);
-      pdf.text("Rs.", rsX, yPos);
+      pdf.text("INR", currencyX, yPos);
       pdf.text(subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), totalsX, yPos, { align: "right" });
       yPos += 15;
       
       if (formData.taxType === "CGST-SGST") {
         const halfTax = taxAmount / 2;
         pdf.text(`CGST (${(taxRate / 2).toFixed(1)}%):`, labelsX, yPos);
-        pdf.text("Rs.", rsX, yPos);
+        pdf.text("INR", currencyX, yPos);
         pdf.text(halfTax.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), totalsX, yPos, { align: "right" });
         yPos += 15;
         
         pdf.text(`SGST (${(taxRate / 2).toFixed(1)}%):`, labelsX, yPos);
-        pdf.text("Rs.", rsX, yPos);
+        pdf.text("INR", currencyX, yPos);
         pdf.text(halfTax.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), totalsX, yPos, { align: "right" });
         yPos += 15;
       } else {
         pdf.text(`IGST (${taxRate.toFixed(1)}%):`, labelsX, yPos);
-        pdf.text("Rs.", rsX, yPos);
+        pdf.text("INR", currencyX, yPos);
         pdf.text(taxAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), totalsX, yPos, { align: "right" });
         yPos += 15;
       }
       
       pdf.setFontSize(10);
       pdf.text("Total:", labelsX, yPos);
-      pdf.text("Rs.", rsX, yPos);
+      pdf.text("INR", currencyX, yPos);
       pdf.text(total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), totalsX, yPos, { align: "right" });
       yPos += 15;
       
