@@ -122,11 +122,17 @@ export default function Tickets() {
         const fetchTicketNumber = async () => {
           try {
             const response = await fetch(`/api/tickets/generate-number/${watchCustomerId}`, {
+              method: "GET",
               credentials: "include",
+              headers: {
+                "Content-Type": "application/json",
+              },
             });
             if (response.ok) {
               const data = await response.json();
               form.setValue("ticketNumber", data.ticketNumber);
+            } else {
+              console.error("Failed to generate ticket number, status:", response.status);
             }
           } catch (error) {
             console.error("Failed to generate ticket number:", error);
