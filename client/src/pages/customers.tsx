@@ -41,7 +41,8 @@ export default function Customers() {
     defaultValues: {
       registrationType: "Customer",
       companyName: "",
-      businessEntityType: undefined,
+      shortName: "",
+      businessEntityType: "",
       address: "",
       city: "",
       state: "",
@@ -59,8 +60,11 @@ export default function Customers() {
       micr: "",
       msme: "",
       turnover: "",
-      businessCategory: undefined,
+      businessCategory: "",
       status: "Pending",
+      createdBy: null,
+      verifiedBy: null,
+      verifiedAt: null,
     },
   });
 

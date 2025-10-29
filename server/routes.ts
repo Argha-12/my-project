@@ -967,6 +967,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const customer = await storage.createCustomer(validated);
       res.status(201).json(customer);
     } catch (error) {
+      console.error("Customer creation error:", error);
+      if (error instanceof Error) {
+        return res.status(400).json({ error: error.message });
+      }
       res.status(400).json({ error: "Invalid customer data" });
     }
   });
