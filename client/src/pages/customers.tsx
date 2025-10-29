@@ -138,6 +138,7 @@ export default function Customers() {
     form.reset({
       registrationType: customer.registrationType as any,
       companyName: customer.companyName,
+      shortName: customer.shortName || "",
       businessEntityType: customer.businessEntityType as any,
       address: customer.address,
       city: customer.city,
@@ -158,6 +159,9 @@ export default function Customers() {
       turnover: customer.turnover ? String(customer.turnover) : "",
       businessCategory: customer.businessCategory as any,
       status: customer.status as any,
+      createdBy: customer.createdBy || null,
+      verifiedBy: customer.verifiedBy || null,
+      verifiedAt: customer.verifiedAt || null,
     });
     setOpen(true);
   };
@@ -389,6 +393,21 @@ export default function Customers() {
                             <FormControl>
                               <Input {...field} placeholder="ABC Enterprises Pvt Ltd" />
                             </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+
+                      <FormField
+                        control={form.control}
+                        name="shortName"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Short Name (for Ticket/Proposal Numbering)</FormLabel>
+                            <FormControl>
+                              <Input {...field} value={field.value || ""} placeholder="e.g., ACME, TECHCORP" maxLength={10} />
+                            </FormControl>
+                            <p className="text-xs text-muted-foreground">Optional but recommended. Used in ticket and proposal numbers.</p>
                             <FormMessage />
                           </FormItem>
                         )}
