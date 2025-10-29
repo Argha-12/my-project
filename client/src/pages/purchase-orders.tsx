@@ -630,30 +630,36 @@ export default function PurchaseOrders() {
       const taxRate = parseFloat(formData.taxRate);
       
       const totalsX = rightMargin - 80;
-      const labelsX = totalsX - 100;
+      const labelsX = totalsX - 120;
+      const rsX = totalsX - 20;
       
       pdf.text("Subtotal:", labelsX, yPos);
-      pdf.text(`Rs. ${subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, totalsX, yPos, { align: "right" });
+      pdf.text("Rs.", rsX, yPos);
+      pdf.text(subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), totalsX, yPos, { align: "right" });
       yPos += 15;
       
       if (formData.taxType === "CGST-SGST") {
         const halfTax = taxAmount / 2;
         pdf.text(`CGST (${(taxRate / 2).toFixed(1)}%):`, labelsX, yPos);
-        pdf.text(`Rs. ${halfTax.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, totalsX, yPos, { align: "right" });
+        pdf.text("Rs.", rsX, yPos);
+        pdf.text(halfTax.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), totalsX, yPos, { align: "right" });
         yPos += 15;
         
         pdf.text(`SGST (${(taxRate / 2).toFixed(1)}%):`, labelsX, yPos);
-        pdf.text(`Rs. ${halfTax.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, totalsX, yPos, { align: "right" });
+        pdf.text("Rs.", rsX, yPos);
+        pdf.text(halfTax.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), totalsX, yPos, { align: "right" });
         yPos += 15;
       } else {
         pdf.text(`IGST (${taxRate.toFixed(1)}%):`, labelsX, yPos);
-        pdf.text(`Rs. ${taxAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, totalsX, yPos, { align: "right" });
+        pdf.text("Rs.", rsX, yPos);
+        pdf.text(taxAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), totalsX, yPos, { align: "right" });
         yPos += 15;
       }
       
       pdf.setFontSize(10);
       pdf.text("Total:", labelsX, yPos);
-      pdf.text(`Rs. ${total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, totalsX, yPos, { align: "right" });
+      pdf.text("Rs.", rsX, yPos);
+      pdf.text(total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), totalsX, yPos, { align: "right" });
       yPos += 15;
       
       // Amount in Words
