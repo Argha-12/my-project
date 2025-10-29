@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Plus, Download, Filter, X, Trash2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -33,7 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertTicketSchema, type Ticket, type User } from "@shared/schema";
+import { insertTicketSchema, type Ticket, type User, type Customer } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -79,6 +79,10 @@ export default function Tickets() {
     queryKey: ["/api/users"],
   });
 
+  const { data: customers } = useQuery<Customer[]>({
+    queryKey: ["/api/customers"],
+  });
+
   const { data: currentUser } = useQuery<User>({
     queryKey: ["/api/auth/me"],
   });
@@ -88,10 +92,12 @@ export default function Tickets() {
   const form = useForm({
     resolver: zodResolver(insertTicketSchema),
     defaultValues: {
+      ticketNumber: "",
       title: "",
       customerName: "",
       customerEmail: "",
       customerMobile: "",
+      customerId: "",
       issueCategory: "",
       description: "",
       priority: undefined,
@@ -100,6 +106,36 @@ export default function Tickets() {
       productService: "",
     },
   });
+
+  const watchCustomerId = form.watch("customerId");
+
+  // Auto-populate customer details and generate ticket number when customer is selected
+  useEffect(() => {
+    if (watchCustomerId && customers && !editingTicket) {
+      const selectedCustomer = customers.find(c => c.id === watchCustomerId);
+      if (selectedCustomer) {
+        form.setValue("customerName", selectedCustomer.companyName);
+        form.setValue("customerEmail", selectedCustomer.email || "");
+        form.setValue("customerMobile", selectedCustomer.contactNumber || "");
+
+        // Fetch ticket number from backend
+        const fetchTicketNumber = async () => {
+          try {
+            const response = await fetch(`/api/tickets/generate-number/${watchCustomerId}`, {
+              credentials: "include",
+            });
+            if (response.ok) {
+              const data = await response.json();
+              form.setValue("ticketNumber", data.ticketNumber);
+            }
+          } catch (error) {
+            console.error("Failed to generate ticket number:", error);
+          }
+        };
+        fetchTicketNumber();
+      }
+    }
+  }, [watchCustomerId, customers, form, editingTicket]);
 
   const createMutation = useMutation({
     mutationFn: (data: any) => apiRequest("POST", "/api/tickets", data),
@@ -205,7 +241,7 @@ export default function Tickets() {
     const exportData = filteredTickets.map(ticket => {
       const assignedUser = users?.find(u => u.id === ticket.assignedEngineer);
       return {
-        'Ticket ID': ticket.id,
+        'Ticket Number': ticket.ticketNumber || 'N/A',
         'Title': ticket.title,
         'Customer Name': ticket.customerName,
         'Customer Email': ticket.customerEmail || '',
@@ -278,6 +314,46 @@ export default function Tickets() {
             </DialogHeader>
             <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <FormField
+                    control={form.control}
+                    name="customerId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Customer</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-customer">
+                              <SelectValue placeholder="Select customer" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {customers?.map((customer) => (
+                              <SelectItem key={customer.id} value={customer.id}>
+                                {customer.companyName}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="ticketNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Ticket Number</FormLabel>
+                        <FormControl>
+                          <Input {...field} readOnly className="bg-muted" data-testid="input-ticket-number" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
                 <FormField
                   control={form.control}
                   name="title"
@@ -586,6 +662,11 @@ export default function Tickets() {
                 <div className="flex items-start justify-between gap-4">
                   <div className="flex-1">
                     <div className="flex items-center gap-3 mb-2">
+                      {ticket.ticketNumber && (
+                        <span className="text-xs font-mono bg-primary/10 text-primary px-2 py-1 rounded" data-testid={`text-ticket-number-${ticket.id}`}>
+                          {ticket.ticketNumber}
+                        </span>
+                      )}
                       <h3 className="font-semibold" data-testid={`text-ticket-title-${ticket.id}`}>
                         {ticket.title}
                       </h3>

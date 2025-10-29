@@ -193,15 +193,27 @@ export default function Proposals() {
     }
   }, [watchCustomerId, customers, form]);
 
-  // Auto-generate proposal number when client name or date changes
+  // Auto-generate proposal number from backend API when customer or client name changes
   useEffect(() => {
-    if (!editingProposal && watchClientName) {
-      const short = watchClientName.replace(/[^a-z0-9]/gi, "").slice(0, 8).toUpperCase();
-      const datePart = watchProposalDate.replace(/-/g, "");
-      const rand = Math.floor(1000 + Math.random() * 9000);
-      form.setValue("proposalNo", `PRO_${short}_${datePart}_${rand}`);
+    if (!editingProposal && (watchCustomerId || watchClientName)) {
+      const fetchProposalNumber = async () => {
+        try {
+          const customerId = watchCustomerId || "none";
+          const clientNameParam = watchClientName ? `?clientName=${encodeURIComponent(watchClientName)}` : "";
+          const response = await fetch(`/api/proposals/generate-number/${customerId}${clientNameParam}`, {
+            credentials: "include",
+          });
+          if (response.ok) {
+            const data = await response.json();
+            form.setValue("proposalNo", data.proposalNo);
+          }
+        } catch (error) {
+          console.error("Failed to generate proposal number:", error);
+        }
+      };
+      fetchProposalNumber();
     }
-  }, [watchClientName, watchProposalDate, editingProposal, form]);
+  }, [watchCustomerId, watchClientName, editingProposal, form]);
 
   const createMutation = useMutation({
     mutationFn: (data: any) => apiRequest("POST", "/api/proposals", data),
