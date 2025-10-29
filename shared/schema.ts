@@ -77,6 +77,7 @@ export const leads = pgTable("leads", {
 // Tickets table
 export const tickets = pgTable("tickets", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  ticketNumber: text("ticket_number").unique(), // Auto-generated: Ticket_CUSTOMERSHORT_DDMMYY_XXXX
   title: text("title").notNull(),
   customerName: text("customer_name").notNull(),
   customerEmail: text("customer_email"), // Customer email for notifications
@@ -189,6 +190,7 @@ export const customers = pgTable("customers", {
   // Registration Information
   registrationType: text("registration_type").notNull(), // Customer / Vendor / Both
   companyName: text("company_name").notNull(),
+  shortName: text("short_name"), // Short name for ticket/proposal numbering (e.g., "ACME", "TECHCORP")
   businessEntityType: text("business_entity_type").notNull(), // Proprietorship, Partnership, Private Ltd, Public Ltd, LLP
   
   // Address Details
