@@ -629,9 +629,10 @@ export default function PurchaseOrders() {
       const total = calculateTotal();
       const taxRate = parseFloat(formData.taxRate);
       
-      const totalsX = rightMargin - 80;
-      const labelsX = totalsX - 120;
-      const currencyX = totalsX - 50;
+      // Move numbers to far right, with INR positioned with large gap
+      const totalsX = rightMargin - 10;  // Numbers at far right edge
+      const labelsX = rightMargin - 230;  // Labels on left
+      const currencyX = rightMargin - 110;  // INR with 100pt gap from numbers
       
       pdf.text("Subtotal:", labelsX, yPos);
       pdf.text("INR", currencyX, yPos);
