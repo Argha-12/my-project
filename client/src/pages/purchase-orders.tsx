@@ -396,7 +396,8 @@ export default function PurchaseOrders() {
 
   const handleEdit = async (po: PurchaseOrder) => {
     try {
-      const items: PurchaseOrderItem[] = await apiRequest("GET", `/api/purchase-orders/${po.id}/items`);
+      const response = await apiRequest("GET", `/api/purchase-orders/${po.id}/items`);
+      const items: PurchaseOrderItem[] = await response.json();
       // Ensure items is always an array
       const itemsArray = Array.isArray(items) ? items : [];
       
@@ -442,7 +443,8 @@ export default function PurchaseOrders() {
 
   const handleView = async (po: PurchaseOrder) => {
     try {
-      const items: PurchaseOrderItem[] = await apiRequest("GET", `/api/purchase-orders/${po.id}/items`);
+      const response = await apiRequest("GET", `/api/purchase-orders/${po.id}/items`);
+      const items: PurchaseOrderItem[] = await response.json();
       // Ensure items is always an array
       const itemsArray = Array.isArray(items) ? items : [];
       setViewingPO({ ...po, items: itemsArray });
@@ -649,8 +651,8 @@ export default function PurchaseOrders() {
         yPos += 15;
       }
       
-      pdf.setFontSize(11);
-      pdf.text("Total Amount:", labelsX, yPos);
+      pdf.setFontSize(10);
+      pdf.text("Total:", labelsX, yPos);
       pdf.text(`Rs. ${total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, totalsX, yPos, { align: "right" });
       yPos += 15;
       
