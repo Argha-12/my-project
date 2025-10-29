@@ -382,6 +382,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/tickets/generate-number/:customerId", authMiddleware, async (req, res) => {
+    try {
+      const { customerId } = req.params;
+      
+      // Get customer details
+      const customer = await storage.getCustomer(customerId);
+      if (!customer) {
+        return res.status(404).json({ error: "Customer not found" });
+      }
+
+      const customerShortName = customer.shortName || "CUST";
+      const today = new Date();
+      const dateStr = `${String(today.getDate()).padStart(2, '0')}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getFullYear()).slice(-2)}`;
+
+      // Get all tickets across ALL customers to maintain GLOBAL continuous sequence
+      const allTickets = await storage.getAllTickets();
+
+      // Extract serial numbers from ALL tickets and find the highest for global continuous numbering
+      let maxNumber = 0;
+      allTickets.forEach(ticket => {
+        if (ticket.ticketNumber) {
+          const match = ticket.ticketNumber.match(/_(\d{4})$/);
+          if (match) {
+            const num = parseInt(match[1]);
+            if (num > maxNumber) {
+              maxNumber = num;
+            }
+          }
+        }
+      });
+
+      // Generate next sequential number (globally continuous across all customers)
+      const nextNumber = String(maxNumber + 1).padStart(4, '0');
+      const ticketNumber = `Ticket_${customerShortName}_${dateStr}_${nextNumber}`;
+
+      res.json({ ticketNumber });
+    } catch (error) {
+      console.error("Error generating ticket number:", error);
+      res.status(500).json({ error: "Failed to generate ticket number" });
+    }
+  });
+
   app.post("/api/tickets", authMiddleware, async (req, res) => {
     try {
       const validated = insertTicketSchema.parse(req.body);
@@ -1261,6 +1303,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching proposal line items:", error);
       res.status(500).json({ error: "Failed to fetch proposal line items" });
+    }
+  });
+
+  app.get("/api/proposals/generate-number/:customerId", authMiddleware, async (req, res) => {
+    try {
+      const { customerId } = req.params;
+      
+      // Get customer details
+      const customer = customerId ? await storage.getCustomer(customerId) : null;
+      
+      // Use customer shortName if available, otherwise derive from clientName query param
+      let customerShortName = "CLIENT";
+      if (customer && customer.shortName) {
+        customerShortName = customer.shortName;
+      } else if (req.query.clientName) {
+        // Fallback: derive from clientName for proposals without customer link
+        const clientName = String(req.query.clientName);
+        customerShortName = clientName.replace(/[^a-z0-9]/gi, "").slice(0, 8).toUpperCase() || "CLIENT";
+      }
+
+      const today = new Date();
+      const dateStr = `${String(today.getDate()).padStart(2, '0')}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getFullYear()).slice(-2)}`;
+
+      // Get all proposals across ALL customers to maintain GLOBAL continuous sequence
+      const allProposals = await storage.getAllProposals();
+
+      // Extract serial numbers from ALL proposals and find the highest for global continuous numbering
+      let maxNumber = 0;
+      allProposals.forEach(proposal => {
+        const match = proposal.proposalNo.match(/_(\d{4})$/);
+        if (match) {
+          const num = parseInt(match[1]);
+          if (num > maxNumber) {
+            maxNumber = num;
+          }
+        }
+      });
+
+      // Generate next sequential number (globally continuous across all customers)
+      const nextNumber = String(maxNumber + 1).padStart(4, '0');
+      const proposalNo = `Proposal_${customerShortName}_${dateStr}_${nextNumber}`;
+
+      res.json({ proposalNo });
+    } catch (error) {
+      console.error("Error generating proposal number:", error);
+      res.status(500).json({ error: "Failed to generate proposal number" });
     }
   });
 
