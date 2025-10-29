@@ -280,7 +280,7 @@ export default function PurchaseOrders() {
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: string; data: any }) =>
-      apiRequest("PATCH", `/api/purchase-orders/${id}`, data),
+      apiRequest("PUT", `/api/purchase-orders/${id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/purchase-orders"] });
       toast({ title: "Success", description: "Purchase Order updated successfully" });

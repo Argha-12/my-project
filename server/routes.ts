@@ -1415,7 +1415,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/purchase-orders/:id", authMiddleware, async (req, res) => {
     try {
-      const { items, ...poData } = req.body;
+      const { items, createdBy, ...bodyData } = req.body;
+      const poData = insertPurchaseOrderSchema.parse(bodyData);
       const po = await storage.updatePurchaseOrder(req.params.id, poData);
 
       if (items) {
