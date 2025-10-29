@@ -251,9 +251,9 @@ export default function Proposals() {
     },
   });
 
-  const createCustomerMutation = useMutation({
+  const createCustomerMutation = useMutation<Customer, Error, any>({
     mutationFn: (data: any) => apiRequest("POST", "/api/customers", data),
-    onSuccess: (newCustomer: Customer) => {
+    onSuccess: (newCustomer) => {
       queryClient.invalidateQueries({ queryKey: ["/api/customers"] });
       toast({ title: "Success", description: "Customer created successfully" });
       // Auto-select the newly created customer
