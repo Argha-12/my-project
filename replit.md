@@ -7,6 +7,7 @@ EcoSmartCRM is a SaaS CRM platform designed for IT System Integrators, streamlin
 - **Fixed Customer Registration Turnover Field**: Resolved error where empty turnover field sent empty strings to numeric database column. Updated `insertCustomerSchema` to transform empty strings to null for proper validation.
 - **Fixed Ticket Auto-Generation Authentication**: Corrected authentication handling in ticket number generation by replacing vanilla fetch() with proper JWT Bearer token inclusion in Authorization header. Frontend now retrieves token from localStorage and includes it in all authenticated API requests.
 - **Added Customer Support History Feature**: Implemented "View Support History" button on customer cards that displays all tickets for a customer in a dialog with comprehensive details including ticket numbers, statuses, priorities, dates, and descriptions. Uses proper authenticated API requests to fetch customer tickets.
+- **Organisation Profile & Licensing Infrastructure (October 31, 2025)**: Created complete backend infrastructure for Organisation Profile Management and Licensing/Subscription systems. Added database tables (organisations, license_plans, subscriptions, organisation_audit), storage layer with full CRUD operations, and RESTful API endpoints for all entities. Includes audit trail tracking for organisation profile changes.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
@@ -17,7 +18,7 @@ Preferred communication style: Simple, everyday language.
 The frontend uses React 18 with TypeScript, Vite for building, and Wouter for routing in a Single Page Application (SPA). State management and data fetching are handled by TanStack Query v5 with RESTful API integration. UI components are built using Shadcn/ui (based on Radix UI primitives) and styled with Tailwind CSS, featuring custom theming with light/dark modes and a Zoho-inspired aesthetic. Forms are managed with React Hook Form and validated using Zod schemas, shared between frontend and backend.
 
 ### Backend Architecture
-The backend is built with Express.js and TypeScript, following a RESTful API design. It uses Drizzle ORM with PostgreSQL (Neon serverless database) for type-safe database operations. A repository pattern provides an abstraction layer for data access. The application manages twelve core entities: Users, Leads, Tickets, Tasks, Expenses, Employees, Leave Requests, Attendance, Customers, Products, Vendors, and IT Assets.
+The backend is built with Express.js and TypeScript, following a RESTful API design. It uses Drizzle ORM with PostgreSQL (Neon serverless database) for type-safe database operations. A repository pattern provides an abstraction layer for data access. The application manages sixteen core entities: Users, Leads, Tickets, Tasks, Expenses, Employees, Leave Requests, Attendance, Customers, Products, Vendors, IT Assets, Proposals, Purchase Orders, Organisations, License Plans, Subscriptions, and Organisation Audit Logs.
 
 ### Design System & Theming
 The design system employs an HSL-based color palette with semantic naming, supporting light and dark modes, and gradient overlays. It features a consistent component pattern with elevation, border radii, and shadow systems. Accessibility is prioritized with ARIA labels, keyboard navigation, and screen reader optimization.

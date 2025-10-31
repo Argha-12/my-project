@@ -25,6 +25,7 @@ import ITAssets from "@/pages/it-assets";
 import Proposals from "@/pages/proposals";
 import PurchaseOrders from "@/pages/purchase-orders";
 import UserManagement from "@/pages/user-management";
+import OrganisationProfile from "@/pages/organisation-profile";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
 import { useEffect } from "react";
@@ -107,6 +108,9 @@ function Router() {
       </Route>
       <Route path="/user-management">
         <ProtectedRoute component={UserManagement} />
+      </Route>
+      <Route path="/organisation-profile">
+        <ProtectedRoute component={OrganisationProfile} />
       </Route>
       <Route component={NotFound} />
     </Switch>

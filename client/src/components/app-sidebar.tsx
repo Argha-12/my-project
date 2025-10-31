@@ -134,18 +134,32 @@ export function AppSidebar() {
                 </SidebarMenuItem>
               ))}
               {user?.role === "Admin" && (
-                <SidebarMenuItem>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={location === "/user-management"}
-                    data-testid="link-user-management"
-                  >
-                    <a href="/user-management">
-                      <Settings className="h-5 w-5" />
-                      <span>User Management</span>
-                    </a>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
+                <>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={location === "/user-management"}
+                      data-testid="link-user-management"
+                    >
+                      <a href="/user-management">
+                        <Settings className="h-5 w-5" />
+                        <span>User Management</span>
+                      </a>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={location === "/organisation-profile"}
+                      data-testid="link-organisation-profile"
+                    >
+                      <a href="/organisation-profile">
+                        <Building2 className="h-5 w-5" />
+                        <span>Organisation Profile</span>
+                      </a>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </>
               )}
             </SidebarMenu>
           </SidebarGroupContent>

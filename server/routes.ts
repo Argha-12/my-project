@@ -15,7 +15,11 @@ import {
   insertITAssetSchema,
   insertProposalSchema,
   insertProposalLineItemSchema,
-  insertPurchaseOrderSchema
+  insertPurchaseOrderSchema,
+  insertOrganisationSchema,
+  insertLicensePlanSchema,
+  insertSubscriptionSchema,
+  insertOrganisationAuditSchema
 } from "@shared/schema";
 import { 
   generateToken, 
@@ -1530,6 +1534,221 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting purchase order:", error);
       res.status(500).json({ error: "Failed to delete purchase order" });
+    }
+  });
+
+  // Organisation routes
+  app.get("/api/organisations", authMiddleware, async (req, res) => {
+    try {
+      const organisations = await storage.getAllOrganisations();
+      res.json(organisations);
+    } catch (error) {
+      console.error("Error fetching organisations:", error);
+      res.status(500).json({ error: "Failed to fetch organisations" });
+    }
+  });
+
+  app.get("/api/organisations/:id", authMiddleware, async (req, res) => {
+    try {
+      const org = await storage.getOrganisation(req.params.id);
+      if (!org) {
+        return res.status(404).json({ error: "Organisation not found" });
+      }
+      res.json(org);
+    } catch (error) {
+      console.error("Error fetching organisation:", error);
+      res.status(500).json({ error: "Failed to fetch organisation" });
+    }
+  });
+
+  app.post("/api/organisations", adminMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const orgData = insertOrganisationSchema.parse(req.body);
+      const org = await storage.createOrganisation(orgData);
+      
+      if (req.user?.id) {
+        await storage.createOrganisationAuditLog({
+          organisationId: org.id,
+          userId: req.user.id,
+          action: "Created",
+          fieldChanged: "Organisation Profile",
+          oldValue: null,
+          newValue: "Initial creation",
+        });
+      }
+      
+      res.status(201).json(org);
+    } catch (error) {
+      console.error("Error creating organisation:", error);
+      res.status(400).json({ error: "Failed to create organisation" });
+    }
+  });
+
+  app.put("/api/organisations/:id", authMiddleware, async (req: AuthRequest, res) => {
+    try {
+      const orgData = insertOrganisationSchema.parse(req.body);
+      const org = await storage.updateOrganisation(req.params.id, orgData);
+      
+      if (org && req.user?.id) {
+        await storage.createOrganisationAuditLog({
+          organisationId: org.id,
+          userId: req.user.id,
+          action: "Updated",
+          fieldChanged: "Organisation Profile",
+          oldValue: null,
+          newValue: "Profile updated",
+        });
+      }
+      
+      res.json(org);
+    } catch (error) {
+      console.error("Error updating organisation:", error);
+      res.status(400).json({ error: "Failed to update organisation" });
+    }
+  });
+
+  app.delete("/api/organisations/:id", adminMiddleware, async (req, res) => {
+    try {
+      await storage.deleteOrganisation(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting organisation:", error);
+      res.status(500).json({ error: "Failed to delete organisation" });
+    }
+  });
+
+  app.get("/api/organisations/:id/audit", authMiddleware, async (req, res) => {
+    try {
+      const logs = await storage.getOrganisationAuditLogs(req.params.id);
+      res.json(logs);
+    } catch (error) {
+      console.error("Error fetching audit logs:", error);
+      res.status(500).json({ error: "Failed to fetch audit logs" });
+    }
+  });
+
+  // License Plan routes
+  app.get("/api/license-plans", authMiddleware, async (req, res) => {
+    try {
+      const plans = await storage.getAllLicensePlans();
+      res.json(plans);
+    } catch (error) {
+      console.error("Error fetching license plans:", error);
+      res.status(500).json({ error: "Failed to fetch license plans" });
+    }
+  });
+
+  app.get("/api/license-plans/:id", authMiddleware, async (req, res) => {
+    try {
+      const plan = await storage.getLicensePlan(req.params.id);
+      if (!plan) {
+        return res.status(404).json({ error: "License plan not found" });
+      }
+      res.json(plan);
+    } catch (error) {
+      console.error("Error fetching license plan:", error);
+      res.status(500).json({ error: "Failed to fetch license plan" });
+    }
+  });
+
+  app.post("/api/license-plans", adminMiddleware, async (req, res) => {
+    try {
+      const planData = insertLicensePlanSchema.parse(req.body);
+      const plan = await storage.createLicensePlan(planData);
+      res.status(201).json(plan);
+    } catch (error) {
+      console.error("Error creating license plan:", error);
+      res.status(400).json({ error: "Failed to create license plan" });
+    }
+  });
+
+  app.put("/api/license-plans/:id", adminMiddleware, async (req, res) => {
+    try {
+      const planData = insertLicensePlanSchema.parse(req.body);
+      const plan = await storage.updateLicensePlan(req.params.id, planData);
+      res.json(plan);
+    } catch (error) {
+      console.error("Error updating license plan:", error);
+      res.status(400).json({ error: "Failed to update license plan" });
+    }
+  });
+
+  app.delete("/api/license-plans/:id", adminMiddleware, async (req, res) => {
+    try {
+      await storage.deleteLicensePlan(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting license plan:", error);
+      res.status(500).json({ error: "Failed to delete license plan" });
+    }
+  });
+
+  // Subscription routes
+  app.get("/api/subscriptions", authMiddleware, async (req, res) => {
+    try {
+      const subscriptions = await storage.getAllSubscriptions();
+      res.json(subscriptions);
+    } catch (error) {
+      console.error("Error fetching subscriptions:", error);
+      res.status(500).json({ error: "Failed to fetch subscriptions" });
+    }
+  });
+
+  app.get("/api/subscriptions/:id", authMiddleware, async (req, res) => {
+    try {
+      const subscription = await storage.getSubscription(req.params.id);
+      if (!subscription) {
+        return res.status(404).json({ error: "Subscription not found" });
+      }
+      res.json(subscription);
+    } catch (error) {
+      console.error("Error fetching subscription:", error);
+      res.status(500).json({ error: "Failed to fetch subscription" });
+    }
+  });
+
+  app.get("/api/subscriptions/organisation/:organisationId", authMiddleware, async (req, res) => {
+    try {
+      const subscription = await storage.getOrganisationSubscription(req.params.organisationId);
+      if (!subscription) {
+        return res.status(404).json({ error: "Subscription not found" });
+      }
+      res.json(subscription);
+    } catch (error) {
+      console.error("Error fetching organisation subscription:", error);
+      res.status(500).json({ error: "Failed to fetch organisation subscription" });
+    }
+  });
+
+  app.post("/api/subscriptions", adminMiddleware, async (req, res) => {
+    try {
+      const subData = insertSubscriptionSchema.parse(req.body);
+      const subscription = await storage.createSubscription(subData);
+      res.status(201).json(subscription);
+    } catch (error) {
+      console.error("Error creating subscription:", error);
+      res.status(400).json({ error: "Failed to create subscription" });
+    }
+  });
+
+  app.put("/api/subscriptions/:id", adminMiddleware, async (req, res) => {
+    try {
+      const subData = insertSubscriptionSchema.parse(req.body);
+      const subscription = await storage.updateSubscription(req.params.id, subData);
+      res.json(subscription);
+    } catch (error) {
+      console.error("Error updating subscription:", error);
+      res.status(400).json({ error: "Failed to update subscription" });
+    }
+  });
+
+  app.delete("/api/subscriptions/:id", adminMiddleware, async (req, res) => {
+    try {
+      await storage.deleteSubscription(req.params.id);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting subscription:", error);
+      res.status(500).json({ error: "Failed to delete subscription" });
     }
   });
 

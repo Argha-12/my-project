@@ -1,6 +1,6 @@
 // Referenced from blueprint:javascript_database integration
 import { 
-  users, leads, tickets, tasks, expenses, employees, leaveRequests, attendance, customers, products, vendors, itAssets, proposals, proposalLineItems, purchaseOrders, purchaseOrderItems,
+  users, leads, tickets, tasks, expenses, employees, leaveRequests, attendance, customers, products, vendors, itAssets, proposals, proposalLineItems, purchaseOrders, purchaseOrderItems, organisations, licensePlans, subscriptions, organisationAudit,
   type User, type InsertUser,
   type Lead, type InsertLead,
   type Ticket, type InsertTicket,
@@ -16,7 +16,11 @@ import {
   type Proposal, type InsertProposal,
   type ProposalLineItem, type InsertProposalLineItem,
   type PurchaseOrder, type InsertPurchaseOrder,
-  type PurchaseOrderItem, type InsertPurchaseOrderItem
+  type PurchaseOrderItem, type InsertPurchaseOrderItem,
+  type Organisation, type InsertOrganisation,
+  type LicensePlan, type InsertLicensePlan,
+  type Subscription, type InsertSubscription,
+  type OrganisationAudit, type InsertOrganisationAudit
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
@@ -127,6 +131,33 @@ export interface IStorage {
   getPurchaseOrderItems(poId: string): Promise<PurchaseOrderItem[]>;
   createPurchaseOrderItems(poId: string, items: any[]): Promise<void>;
   deletePurchaseOrderItems(poId: string): Promise<void>;
+
+  // Organisations
+  getAllOrganisations(): Promise<Organisation[]>;
+  getOrganisation(id: string): Promise<Organisation | undefined>;
+  getOrganisationByOrgId(orgId: string): Promise<Organisation | undefined>;
+  createOrganisation(org: InsertOrganisation): Promise<Organisation>;
+  updateOrganisation(id: string, org: Partial<InsertOrganisation>): Promise<Organisation | undefined>;
+  deleteOrganisation(id: string): Promise<void>;
+
+  // License Plans
+  getAllLicensePlans(): Promise<LicensePlan[]>;
+  getLicensePlan(id: string): Promise<LicensePlan | undefined>;
+  createLicensePlan(plan: InsertLicensePlan): Promise<LicensePlan>;
+  updateLicensePlan(id: string, plan: Partial<InsertLicensePlan>): Promise<LicensePlan | undefined>;
+  deleteLicensePlan(id: string): Promise<void>;
+
+  // Subscriptions
+  getAllSubscriptions(): Promise<Subscription[]>;
+  getSubscription(id: string): Promise<Subscription | undefined>;
+  getOrganisationSubscription(organisationId: string): Promise<Subscription | undefined>;
+  createSubscription(subscription: InsertSubscription): Promise<Subscription>;
+  updateSubscription(id: string, subscription: Partial<InsertSubscription>): Promise<Subscription | undefined>;
+  deleteSubscription(id: string): Promise<void>;
+
+  // Organisation Audit
+  getOrganisationAuditLogs(organisationId: string): Promise<OrganisationAudit[]>;
+  createOrganisationAuditLog(log: InsertOrganisationAudit): Promise<OrganisationAudit>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -606,6 +637,119 @@ export class DatabaseStorage implements IStorage {
 
   async deletePurchaseOrderItems(poId: string): Promise<void> {
     await db.delete(purchaseOrderItems).where(eq(purchaseOrderItems.poId, poId));
+  }
+
+  // Organisation methods
+  async getAllOrganisations(): Promise<Organisation[]> {
+    return await db.select().from(organisations).orderBy(desc(organisations.createdAt));
+  }
+
+  async getOrganisation(id: string): Promise<Organisation | undefined> {
+    const [org] = await db.select().from(organisations).where(eq(organisations.id, id));
+    return org || undefined;
+  }
+
+  async getOrganisationByOrgId(orgId: string): Promise<Organisation | undefined> {
+    const [org] = await db.select().from(organisations).where(eq(organisations.orgId, orgId));
+    return org || undefined;
+  }
+
+  async createOrganisation(insertOrg: InsertOrganisation): Promise<Organisation> {
+    const [org] = await db.insert(organisations).values(insertOrg).returning();
+    return org;
+  }
+
+  async updateOrganisation(id: string, updateData: Partial<InsertOrganisation>): Promise<Organisation | undefined> {
+    const [org] = await db
+      .update(organisations)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(eq(organisations.id, id))
+      .returning();
+    return org || undefined;
+  }
+
+  async deleteOrganisation(id: string): Promise<void> {
+    await db.delete(organisations).where(eq(organisations.id, id));
+  }
+
+  // License Plan methods
+  async getAllLicensePlans(): Promise<LicensePlan[]> {
+    return await db.select().from(licensePlans).orderBy(desc(licensePlans.createdAt));
+  }
+
+  async getLicensePlan(id: string): Promise<LicensePlan | undefined> {
+    const [plan] = await db.select().from(licensePlans).where(eq(licensePlans.id, id));
+    return plan || undefined;
+  }
+
+  async createLicensePlan(insertPlan: InsertLicensePlan): Promise<LicensePlan> {
+    const [plan] = await db.insert(licensePlans).values(insertPlan).returning();
+    return plan;
+  }
+
+  async updateLicensePlan(id: string, updateData: Partial<InsertLicensePlan>): Promise<LicensePlan | undefined> {
+    const [plan] = await db
+      .update(licensePlans)
+      .set(updateData)
+      .where(eq(licensePlans.id, id))
+      .returning();
+    return plan || undefined;
+  }
+
+  async deleteLicensePlan(id: string): Promise<void> {
+    await db.delete(licensePlans).where(eq(licensePlans.id, id));
+  }
+
+  // Subscription methods
+  async getAllSubscriptions(): Promise<Subscription[]> {
+    return await db.select().from(subscriptions).orderBy(desc(subscriptions.createdAt));
+  }
+
+  async getSubscription(id: string): Promise<Subscription | undefined> {
+    const [subscription] = await db.select().from(subscriptions).where(eq(subscriptions.id, id));
+    return subscription || undefined;
+  }
+
+  async getOrganisationSubscription(organisationId: string): Promise<Subscription | undefined> {
+    const [subscription] = await db
+      .select()
+      .from(subscriptions)
+      .where(eq(subscriptions.organisationId, organisationId))
+      .orderBy(desc(subscriptions.createdAt))
+      .limit(1);
+    return subscription || undefined;
+  }
+
+  async createSubscription(insertSubscription: InsertSubscription): Promise<Subscription> {
+    const [subscription] = await db.insert(subscriptions).values(insertSubscription).returning();
+    return subscription;
+  }
+
+  async updateSubscription(id: string, updateData: Partial<InsertSubscription>): Promise<Subscription | undefined> {
+    const [subscription] = await db
+      .update(subscriptions)
+      .set({ ...updateData, updatedAt: new Date() })
+      .where(eq(subscriptions.id, id))
+      .returning();
+    return subscription || undefined;
+  }
+
+  async deleteSubscription(id: string): Promise<void> {
+    await db.delete(subscriptions).where(eq(subscriptions.id, id));
+  }
+
+  // Organisation Audit methods
+  async getOrganisationAuditLogs(organisationId: string): Promise<OrganisationAudit[]> {
+    return await db
+      .select()
+      .from(organisationAudit)
+      .where(eq(organisationAudit.organisationId, organisationId))
+      .orderBy(desc(organisationAudit.timestamp));
+  }
+
+  async createOrganisationAuditLog(insertLog: InsertOrganisationAudit): Promise<OrganisationAudit> {
+    const [log] = await db.insert(organisationAudit).values(insertLog).returning();
+    return log;
   }
 }
 
