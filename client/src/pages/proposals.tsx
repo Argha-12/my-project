@@ -640,22 +640,26 @@ export default function Proposals() {
       const gst = calculateGST();
       const total = calculateTotal();
       
+      // Label position (left side) and value position (right side) with increased spacing
+      const labelX = rightMargin - 200;
+      const valueX = rightMargin - 10;
+      
       pdf.setFont("helvetica", "bold");
-      pdf.text("Subtotal:", rightMargin - 180, yPos);
-      pdf.text(`Rs. ${subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, rightMargin - 80, yPos, { align: "right" });
+      pdf.text("Subtotal:", labelX, yPos);
+      pdf.text(`INR ${subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, valueX, yPos, { align: "right" });
       yPos += 15;
       
       if (formData.gstApplicable) {
         pdf.setFont("helvetica", "normal");
-        pdf.text(`GST (${formData.gstRate}%):`, rightMargin - 180, yPos);
-        pdf.text(`Rs. ${gst.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, rightMargin - 80, yPos, { align: "right" });
+        pdf.text(`GST (${formData.gstRate}%):`, labelX, yPos);
+        pdf.text(`INR ${gst.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, valueX, yPos, { align: "right" });
         yPos += 15;
       }
       
       pdf.setFontSize(11);
       pdf.setFont("helvetica", "bold");
-      pdf.text("Grand Total:", rightMargin - 180, yPos);
-      pdf.text(`Rs. ${total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, rightMargin - 80, yPos, { align: "right" });
+      pdf.text("Grand Total:", labelX, yPos);
+      pdf.text(`INR ${total.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, valueX, yPos, { align: "right" });
       yPos += 15;
       
       // Amount in Words
