@@ -1,0 +1,161 @@
+Let’s build a complete product-level roadmap + architecture + policy structure, aligned with your 3 focus areas:
+👉 (1) Advanced Reporting Engine
+👉 (2) Organisation Profile Management
+👉 (3) Licensing & Monetization Policy
+
+🚀 E C O T E C H C R M — NEXT-GEN DEVELOPMENT PLAN
+1️⃣ Reporting Module — World-Class Analytics Layer
+🎯 Objective:
+
+To design a 360° analytics and reporting engine that gives real-time business insights — like Zoho Analytics, Salesforce Reports & Dashboards.
+
+🔧 Core Reports & Dimensions
+Report Type	Key Filters / Parameters	Output / Visualization
+Customer-wise Sales Report	Customer Name, Industry, Region, Date Range	Table + Bar/Line Chart (Total Revenue, Order Count, Avg Deal Size)
+Salesperson-wise Report	Salesperson, Region, Period, Customer Segment	Leaderboard-style Report + Pie Chart
+Support Performance Report	Support Agent, Ticket Type, Resolution Time, Satisfaction Rating	SLA Compliance %, Avg Response Time, Escalation Count
+Product/Service Performance Report	Product Line, License Type, Profit Margin	Pivot Table + Drill-down Graph
+Revenue by Region / Sector	State, Zone, Industry	Heat Map + Trend Line
+Payment & Outstanding Report	Customer, Invoice Status, Due Days	Table with red/yellow highlights for due invoices
+🧠 Technology Stack
+
+Backend:
+PostgreSQL (or MongoDB) with indexed tables for quick filter queries
+Aggregation API (/api/reports/:type)
+
+Frontend:
+React + Recharts / Chart.js + Tailwind + shadcn/UI
+Filters + Live Charts + Export (Excel, PDF)
+
+Optional Add-on:
+AI “Insights Assistant” — uses GPT APIs to summarize sales patterns or anomalies
+e.g. “Top 5 customers contributing 80% of revenue this quarter.”
+
+⚙️ Key Features
+
+✅ Multi-parameter filtering
+✅ Date range, region, and role-based views
+✅ Export in PDF, Excel, CSV
+✅ Role-based access — admin sees all, sales sees own region
+✅ Dashboard KPIs with real-time refresh
+✅ Report scheduling — auto email daily/weekly summaries
+
+2️⃣ Organisation Profile Management Module
+🎯 Objective:
+
+To make the CRM fully customizable per organization, enabling self-service profile management like in Zoho One or Salesforce org setup.
+
+🧩 Organisation Master Table (Database Schema)
+Field	Type	Description
+org_id	String	Unique Organisation ID
+org_name	String	Registered name
+admin_name	String	Primary admin name
+admin_email	String	Login / Notification email
+phone	String	Office phone number
+address	Text	Full address
+city	String	
+state	String	
+country	String	
+pin_code	String	
+gstin	String	Statutory GST number
+pan	String	PAN / Tax ID
+website	String	Optional
+logo_url	File	Logo upload
+supporting_docs	File[]	Attach registration, MSME, tax documents
+timezone	String	Time zone for reporting
+currency	String	Default currency
+license_type	Enum	Trial / Standard / Enterprise
+max_users	Number	Plan limit
+created_at	Timestamp	
+updated_at	Timestamp	
+🧰 Frontend (React Tab: “Organisation Profile”)
+
+Sections:
+
+General Info → Name, Logo, Address, Website
+
+Admin Details → Name, Email, Mobile
+
+Statutory Details → GST, PAN, CIN, MSME
+
+Billing Preferences → Default Currency, Invoice Terms
+
+Attachment Uploads → Logo, Certificates, Supporting Docs
+
+Security Settings → 2FA, Password Policy, Session Timeout
+
+Buttons:
+
+[ Save Changes ]
+
+[ Upload Logo ]
+
+[ View History ]
+
+[ Generate Org Summary PDF ]
+
+⚙️ Features
+
+✅ Role-based access (Only Super Admin can edit statutory info)
+✅ Auto-validation for GSTIN / PAN formats
+✅ Audit Trail for updates (who edited what & when)
+✅ Document viewer / preview in-app
+✅ Logo auto-applied to proposals, POs, invoices
+
+3️⃣ Licensing & Monetization Policy
+🎯 Objective:
+
+If Ecotech CRM will be sold as SaaS, define a licensing structure for B2B customers.
+
+🧱 License Model Options
+Model	Description	Example Pricing
+Per User / Per Month	Standard SaaS model	₹799 / user / month
+Per Organisation Plan (Tiered)	Limit by users & features	Starter ₹3,999 /mo (5 users), Pro ₹9,999 /mo (20 users), Enterprise custom
+Hybrid (Base + User Add-ons)	Base license + user addons	₹5,000 base + ₹500/user
+Lifetime License (On-Prem)	One-time perpetual license + AMC	₹2,00,000 + 15% annual support
+📜 License Policy Essentials
+
+License Key / Tenant ID generated per customer org (ORG-XXXX-YYYY).
+
+Activation tied to admin email + domain.
+
+Usage Limit Checks:
+
+Max users
+
+Data storage (e.g., 10GB base, extra @ ₹500/GB)
+
+Renewal Alerts via email 15 days prior to expiry.
+
+Deactivation Grace Period: 15 days after expiry → read-only mode.
+
+Multi-tenancy Structure:
+
+Each customer = isolated database schema or tenant partition.
+
+Role: Super Admin (Ecotech), Org Admin, Sales, Support, Finance.
+
+⚙️ Licensing Management in CRM
+
+Admin dashboard showing license expiry countdown
+
+Option to Upgrade Plan / Renew Subscription via Stripe / Razorpay integration
+
+Auto-invoice generation
+
+API Key control (if exposing CRM APIs externally)
+
+4️⃣ Optional Future Add-ons
+Feature	Description
+AI Proposal Builder	Auto-create commercial proposals from product catalog + pricing logic
+Integrated Ticketing System	Merge support desk + CRM + SLA metrics
+Document e-Signature	Integrate with Adobe Sign or Zoho Sign
+API Gateway	Allow customers to integrate with external systems (ERP, Zoho Books, etc.)
+Mobile App	React Native app for CRM on the go
+✅ Next Steps for Ecotech CRM Evolution
+Phase	Focus Area	Deliverables
+Phase 1 (Now)	Reporting + Org Profile Tab	Analytics module + Admin profile editor
+Phase 2 (Next)	Licensing + Multi-tenancy	Subscription logic, tenant isolation
+Phase 3	Sales & Support Dashboard	AI-based insights + KPIs
+Phase 4	Marketplace Integration	Plugins for Zoho Books, Outlook, GMail, MS Teams
+Phase 5	Mobile App & API Ecosystem	iOS/Android CRM app + REST APIs
