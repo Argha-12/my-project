@@ -9,7 +9,9 @@ EcoSmartCRM is a SaaS CRM platform designed for IT System Integrators, streamlin
 - **Added Customer Support History Feature**: Implemented "View Support History" button on customer cards that displays all tickets for a customer in a dialog with comprehensive details including ticket numbers, statuses, priorities, dates, and descriptions. Uses proper authenticated API requests to fetch customer tickets.
 - **Organisation Profile & Licensing Infrastructure (October 31, 2025)**: 
   - **Backend**: Created complete infrastructure with database tables (organisations, license_plans, subscriptions, organisation_audit), storage layer with full CRUD operations, and RESTful API endpoints for all entities. Includes audit trail tracking for organisation profile changes.
-  - **Frontend**: Built Organisation Profile Management page with tabbed interface (General, Admin, Statutory, Billing, Security, Audit tabs). Features include form persistence, automatic data loading after save, comprehensive audit trail display, and admin-only access control. Successfully tested end-to-end.
+  - **Frontend**: 
+    - Built Organisation Profile Management page with tabbed interface (General, Admin, Statutory, Billing, Security, Audit tabs). Features include form persistence, automatic data loading after save, comprehensive audit trail display, and admin-only access control. Successfully tested end-to-end.
+    - Built Licensing Management page displaying license plans with pricing tiers (Trial, Starter, Professional, Enterprise). Features include create/edit license plans, monthly/annual pricing display, user and storage limits, active/inactive status indicators, and admin-only access. Successfully tested end-to-end.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.

@@ -1,4 +1,4 @@
-import { Home, Users, Ticket, CheckSquare, Receipt, Briefcase, Calendar, Clock, BarChart3, UserCircle, Settings, LogOut, Package, Building2, Laptop, FileText, ShoppingCart } from "lucide-react";
+import { Home, Users, Ticket, CheckSquare, Receipt, Briefcase, Calendar, Clock, BarChart3, UserCircle, Settings, LogOut, Package, Building2, Laptop, FileText, ShoppingCart, CreditCard } from "lucide-react";
 import { useLocation } from "wouter";
 import { useAuth } from "@/lib/auth";
 import {
@@ -156,6 +156,18 @@ export function AppSidebar() {
                       <a href="/organisation-profile">
                         <Building2 className="h-5 w-5" />
                         <span>Organisation Profile</span>
+                      </a>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={location === "/licensing"}
+                      data-testid="link-licensing"
+                    >
+                      <a href="/licensing">
+                        <CreditCard className="h-5 w-5" />
+                        <span>Licensing</span>
                       </a>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
