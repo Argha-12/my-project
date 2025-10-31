@@ -12,7 +12,7 @@ import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { type PurchaseOrder, type PurchaseOrderItem, type Vendor } from "@shared/schema";
+import { type PurchaseOrder, type PurchaseOrderItem, type Vendor, type Organisation } from "@shared/schema";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth";
@@ -122,6 +122,12 @@ export default function PurchaseOrders() {
   const { data: vendors } = useQuery<Vendor[]>({
     queryKey: ["/api/vendors"],
   });
+
+  const { data: organisations = [] } = useQuery<Organisation[]>({
+    queryKey: ["/api/organisations"],
+  });
+
+  const organisation = organisations[0]; // Get the CRM owner's organisation profile
 
   // Filter purchase orders based on search term and status
   const filteredPurchaseOrders = purchaseOrders?.filter((po) => {
@@ -486,22 +492,50 @@ export default function PurchaseOrders() {
       const pageWidth = 595;
       const centerX = pageWidth / 2;
       
+      // Add Logo in top right corner if available
+      if (organisation?.logoUrl) {
+        try {
+          const logoImg = new Image();
+          logoImg.crossOrigin = "anonymous";
+          logoImg.src = organisation.logoUrl;
+          await new Promise((resolve, reject) => {
+            logoImg.onload = resolve;
+            logoImg.onerror = reject;
+          });
+          // Logo positioned at top right corner (50x50 px)
+          pdf.addImage(logoImg, "PNG", rightMargin - 60, 30, 50, 50);
+        } catch (error) {
+          console.log("Could not load logo image");
+        }
+      }
+      
       // Company Header Section
       pdf.setFontSize(18);
       pdf.setFont("helvetica", "bold");
-      pdf.text("Ecotech Global Services", leftMargin, yPos);
+      pdf.text(organisation?.orgName || "Company Name", leftMargin, yPos);
       yPos += 15;
       
       pdf.setFontSize(9);
       pdf.setFont("helvetica", "normal");
-      pdf.text("HMP House, 4 Fairlie Place, 2nd Floor Room-228", leftMargin, yPos);
-      yPos += 12;
-      pdf.text("Kolkata - 700001, West Bengal, India", leftMargin, yPos);
-      yPos += 12;
-      pdf.text("Phone: +91-XXXXXXXXXX | Email: info@ecotechglobal.com", leftMargin, yPos);
-      yPos += 12;
-      pdf.text("GSTIN: XXXXXXXXXXXX | PAN: XXXXXXXXXX", leftMargin, yPos);
-      yPos += 25;
+      if (organisation?.address) {
+        pdf.text(organisation.address, leftMargin, yPos);
+        yPos += 12;
+      }
+      if (organisation?.city && organisation?.state) {
+        pdf.text(`${organisation.city} - ${organisation.pinCode || ""}, ${organisation.state}, ${organisation.country || "India"}`, leftMargin, yPos);
+        yPos += 12;
+      }
+      if (organisation?.adminPhone || organisation?.adminEmail) {
+        const contactLine = `${organisation.adminPhone ? `Phone: ${organisation.adminPhone}` : ""}${organisation.adminPhone && organisation.adminEmail ? " | " : ""}${organisation.adminEmail ? `Email: ${organisation.adminEmail}` : ""}`;
+        pdf.text(contactLine, leftMargin, yPos);
+        yPos += 12;
+      }
+      if (organisation?.gstin || organisation?.pan) {
+        const taxLine = `${organisation.gstin ? `GSTIN: ${organisation.gstin}` : ""}${organisation.gstin && organisation.pan ? " | " : ""}${organisation.pan ? `PAN: ${organisation.pan}` : ""}`;
+        pdf.text(taxLine, leftMargin, yPos);
+        yPos += 12;
+      }
+      yPos += 13;
       
       // Horizontal line
       pdf.setLineWidth(1);
@@ -699,6 +733,18 @@ export default function PurchaseOrders() {
         pdf.setFont("helvetica", "normal");
         const remarkLines = pdf.splitTextToSize(formData.remarks, pageWidth - 80);
         pdf.text(remarkLines, leftMargin, yPos);
+      }
+      
+      // Footer with organisation address at bottom of page
+      const footerY = 820; // Near bottom of A4 page
+      pdf.setFontSize(8);
+      pdf.setFont("helvetica", "italic");
+      pdf.setTextColor(100, 100, 100);
+      
+      if (organisation) {
+        const footerText = `${organisation.orgName || ""} | ${organisation.address || ""}, ${organisation.city || ""} - ${organisation.pinCode || ""}, ${organisation.state || ""}, ${organisation.country || "India"}`;
+        const footerLines = pdf.splitTextToSize(footerText, pageWidth - 80);
+        pdf.text(footerLines, centerX, footerY, { align: "center" });
       }
       
       pdf.save(`PO_${formData.poNumber}_${format(new Date(), "yyyyMMdd")}.pdf`);

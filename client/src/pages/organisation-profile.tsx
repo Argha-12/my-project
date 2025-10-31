@@ -214,6 +214,20 @@ export default function OrganisationProfilePage() {
 
                   <FormField
                     control={form.control}
+                    name="logoUrl"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Organisation Logo URL</FormLabel>
+                        <FormControl>
+                          <Input {...field} value={field.value || ""} placeholder="https://example.com/logo.png" data-testid="input-logo-url" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
                     name="address"
                     render={({ field }) => (
                       <FormItem>
