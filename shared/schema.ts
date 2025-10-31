@@ -59,6 +59,7 @@ export const users = pgTable("users", {
   department: text("department"),
   phoneNumber: text("phone_number"),
   canExport: boolean("can_export").default(false), // Export privilege - Super Admin or granted by admin
+  allowedTabs: text("allowed_tabs").array(), // Array of tab names user has access to
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
