@@ -12,6 +12,12 @@ EcoSmartCRM is a SaaS CRM platform designed for IT System Integrators, streamlin
   - **Frontend**: 
     - Built Organisation Profile Management page with tabbed interface (General, Admin, Statutory, Billing, Security, Audit tabs). Features include form persistence, automatic data loading after save, comprehensive audit trail display, and admin-only access control. Successfully tested end-to-end.
     - Built Licensing Management page displaying license plans with pricing tiers (Trial, Starter, Professional, Enterprise). Features include create/edit license plans, monthly/annual pricing display, user and storage limits, active/inactive status indicators, and admin-only access. Successfully tested end-to-end.
+- **Organisation Logo Integration in PDF Exports (October 31, 2025)**: 
+  - Added Logo URL field to Organisation Profile form for uploading/specifying company logo
+  - Updated Purchase Order PDF generation to display organisation logo in top right corner (50x50 px) and organisation address in footer
+  - Updated Proposal PDF generation to display organisation logo in top right corner and organisation address in footer
+  - Replaced all hardcoded company information ("Ecotech Global Services") with dynamic data from organisation profile
+  - PDFs now dynamically include organisation name, address, contact details (phone/email), and statutory information (GSTIN, PAN) from database
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
