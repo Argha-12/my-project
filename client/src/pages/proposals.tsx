@@ -473,7 +473,10 @@ export default function Proposals() {
     try {
       const { default: jsPDF } = await import("jspdf");
       
-      const formData = form.getValues();
+      // Use viewingProposal data if available, otherwise use form data
+      const proposalData = viewingProposal || form.getValues();
+      const pdfLineItems = viewingProposal?.lineItems || lineItems;
+      
       const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
       
       let yPos = 50;
@@ -541,8 +544,8 @@ export default function Proposals() {
       // Proposal Number and Date
       pdf.setFontSize(10);
       pdf.setFont("helvetica", "normal");
-      pdf.text(`Proposal No: ${formData.proposalNo}`, leftMargin, yPos);
-      pdf.text(`Date: ${format(new Date(formData.proposalDate), "dd MMM yyyy")}`, rightMargin - 100, yPos, { align: "right" });
+      pdf.text(`Proposal No: ${proposalData.proposalNo}`, leftMargin, yPos);
+      pdf.text(`Date: ${format(new Date(proposalData.proposalDate), "dd MMM yyyy")}`, rightMargin - 100, yPos, { align: "right" });
       yPos += 25;
       
       // Client Information
@@ -553,27 +556,27 @@ export default function Proposals() {
       
       pdf.setFontSize(10);
       pdf.setFont("helvetica", "normal");
-      pdf.text(formData.clientName, leftMargin, yPos);
+      pdf.text(proposalData.clientName, leftMargin, yPos);
       yPos += 12;
       
-      if (formData.clientAddress) {
-        const addressLines = pdf.splitTextToSize(formData.clientAddress, 250);
+      if (proposalData.clientAddress) {
+        const addressLines = pdf.splitTextToSize(proposalData.clientAddress, 250);
         pdf.text(addressLines, leftMargin, yPos);
         yPos += addressLines.length * 12;
       }
       
-      if (formData.contactPerson) {
-        pdf.text(`Attn: ${formData.contactPerson}`, leftMargin, yPos);
+      if (proposalData.contactPerson) {
+        pdf.text(`Attn: ${proposalData.contactPerson}`, leftMargin, yPos);
         yPos += 12;
       }
       
-      if (formData.contactEmail) {
-        pdf.text(`Email: ${formData.contactEmail}`, leftMargin, yPos);
+      if (proposalData.contactEmail) {
+        pdf.text(`Email: ${proposalData.contactEmail}`, leftMargin, yPos);
         yPos += 12;
       }
       
-      if (formData.contactPhone) {
-        pdf.text(`Phone: ${formData.contactPhone}`, leftMargin, yPos);
+      if (proposalData.contactPhone) {
+        pdf.text(`Phone: ${proposalData.contactPhone}`, leftMargin, yPos);
         yPos += 12;
       }
       
@@ -586,7 +589,7 @@ export default function Proposals() {
       yPos += 12;
       
       pdf.setFont("helvetica", "normal");
-      const subjectLines = pdf.splitTextToSize(formData.subject, pageWidth - 80);
+      const subjectLines = pdf.splitTextToSize(proposalData.subject, pageWidth - 80);
       pdf.text(subjectLines, leftMargin, yPos);
       yPos += subjectLines.length * 12 + 20;
       
@@ -612,7 +615,7 @@ export default function Proposals() {
       
       // Table Rows
       pdf.setFont("helvetica", "normal");
-      lineItems.forEach((item, index) => {
+      pdfLineItems.forEach((item: any, index: number) => {
         if (yPos > 750) {
           pdf.addPage();
           yPos = 40;
@@ -649,9 +652,9 @@ export default function Proposals() {
       pdf.text(`INR ${subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, valueX, yPos, { align: "right" });
       yPos += 15;
       
-      if (formData.gstApplicable) {
+      if (proposalData.gstApplicable) {
         pdf.setFont("helvetica", "normal");
-        pdf.text(`GST (${formData.gstRate}%):`, labelX, yPos);
+        pdf.text(`GST (${proposalData.gstRate}%):`, labelX, yPos);
         pdf.text(`INR ${gst.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, valueX, yPos, { align: "right" });
         yPos += 15;
       }
@@ -683,35 +686,35 @@ export default function Proposals() {
       pdf.setFontSize(9);
       pdf.setFont("helvetica", "normal");
       
-      if (formData.paymentTerms) {
+      if (proposalData.paymentTerms) {
         pdf.text("Payment Terms:", leftMargin, yPos);
         yPos += 12;
-        const paymentLines = pdf.splitTextToSize(formData.paymentTerms, pageWidth - 80);
+        const paymentLines = pdf.splitTextToSize(proposalData.paymentTerms, pageWidth - 80);
         pdf.text(paymentLines, leftMargin + 10, yPos);
         yPos += paymentLines.length * 12 + 5;
       }
       
-      if (formData.deliveryTerms) {
+      if (proposalData.deliveryTerms) {
         pdf.text("Delivery Terms:", leftMargin, yPos);
         yPos += 12;
-        const deliveryLines = pdf.splitTextToSize(formData.deliveryTerms, pageWidth - 80);
+        const deliveryLines = pdf.splitTextToSize(proposalData.deliveryTerms, pageWidth - 80);
         pdf.text(deliveryLines, leftMargin + 10, yPos);
         yPos += deliveryLines.length * 12 + 5;
       }
       
-      if (formData.validity) {
+      if (proposalData.validity) {
         pdf.text("Validity:", leftMargin, yPos);
         yPos += 12;
-        const validityLines = pdf.splitTextToSize(formData.validity, pageWidth - 80);
+        const validityLines = pdf.splitTextToSize(proposalData.validity, pageWidth - 80);
         pdf.text(validityLines, leftMargin + 10, yPos);
         yPos += validityLines.length * 12 + 5;
       }
       
-      if (formData.remarks) {
+      if (proposalData.remarks) {
         yPos += 10;
         pdf.text("Remarks:", leftMargin, yPos);
         yPos += 12;
-        const remarkLines = pdf.splitTextToSize(formData.remarks, pageWidth - 80);
+        const remarkLines = pdf.splitTextToSize(proposalData.remarks, pageWidth - 80);
         pdf.text(remarkLines, leftMargin + 10, yPos);
       }
       
@@ -728,7 +731,7 @@ export default function Proposals() {
       }
       
       // Save PDF
-      pdf.save(`${formData.proposalNo || "proposal"}.pdf`);
+      pdf.save(`${proposalData.proposalNo || "proposal"}.pdf`);
       
       toast({ 
         title: "Success", 
@@ -1395,7 +1398,10 @@ export default function Proposals() {
               )}
 
               <div className="flex justify-end gap-2 pt-4 border-t">
-                <Button variant="outline" onClick={() => setViewOpen(false)}>
+                <Button variant="outline" onClick={exportToPDF} data-testid="button-export-pdf">
+                  Export PDF
+                </Button>
+                <Button variant="outline" onClick={() => setViewOpen(false)} data-testid="button-close-view">
                   Close
                 </Button>
               </div>
