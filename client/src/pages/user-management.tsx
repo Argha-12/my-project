@@ -42,6 +42,26 @@ const roles = ["Admin", "Sales", "Support", "HR"];
 const statuses = ["Active", "Inactive"];
 const hierarchyLevels = ["Executive", "Manager", "Management", "Super Admin"];
 
+const availableTabs = [
+  { value: "leads", label: "Leads" },
+  { value: "tickets", label: "Support Tickets" },
+  { value: "tasks", label: "Tasks" },
+  { value: "expenses", label: "Expenses" },
+  { value: "employees", label: "Employees" },
+  { value: "leave-requests", label: "Leave Requests" },
+  { value: "attendance", label: "Attendance" },
+  { value: "analytics", label: "Analytics" },
+  { value: "customers", label: "Customers" },
+  { value: "products", label: "Products" },
+  { value: "vendors", label: "Vendors" },
+  { value: "it-assets", label: "IT Assets" },
+  { value: "proposals", label: "Proposals" },
+  { value: "purchase-orders", label: "Purchase Orders" },
+  { value: "user-management", label: "User Management" },
+  { value: "organisation-profile", label: "Organisation Profile" },
+  { value: "licensing", label: "Licensing" },
+];
+
 export default function UserManagement() {
   const [open, setOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -65,6 +85,7 @@ export default function UserManagement() {
       phoneNumber: "",
       reportsTo: "",
       canExport: false,
+      allowedTabs: [] as string[],
     },
   });
 
@@ -134,6 +155,7 @@ export default function UserManagement() {
       phoneNumber: user.phoneNumber || "",
       reportsTo: user.reportsTo || "",
       canExport: user.canExport || false,
+      allowedTabs: user.allowedTabs || [],
     });
     setOpen(true);
   };
@@ -400,6 +422,48 @@ export default function UserManagement() {
                           Allow this user to export data from all modules (Super Admin always has export rights)
                         </p>
                       </div>
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="allowedTabs"
+                  render={({ field }) => (
+                    <FormItem className="rounded-md border p-4">
+                      <div className="mb-4">
+                        <FormLabel className="text-base">Tab Access Permissions</FormLabel>
+                        <p className="text-sm text-muted-foreground">
+                          Select which tabs this user can access (Admin role has access to all tabs by default)
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        {availableTabs.map((tab) => (
+                          <FormItem
+                            key={tab.value}
+                            className="flex flex-row items-start space-x-3 space-y-0"
+                          >
+                            <FormControl>
+                              <Checkbox
+                                checked={field.value?.includes(tab.value)}
+                                onCheckedChange={(checked) => {
+                                  const currentValue = field.value || [];
+                                  return checked
+                                    ? field.onChange([...currentValue, tab.value])
+                                    : field.onChange(
+                                        currentValue.filter((value: string) => value !== tab.value)
+                                      );
+                                }}
+                                data-testid={`checkbox-tab-${tab.value}`}
+                              />
+                            </FormControl>
+                            <FormLabel className="text-sm font-normal cursor-pointer">
+                              {tab.label}
+                            </FormLabel>
+                          </FormItem>
+                        ))}
+                      </div>
+                      <FormMessage />
                     </FormItem>
                   )}
                 />
