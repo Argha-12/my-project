@@ -1487,6 +1487,253 @@ export default function PurchaseOrders() {
               )}
 
               <div className="flex justify-end gap-2 pt-4 border-t">
+                <Button 
+                  variant="outline" 
+                  onClick={async () => {
+                    // Export PDF using viewingPO data
+                    try {
+                      const { default: jsPDF } = await import("jspdf");
+                      
+                      const pdf = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+                      
+                      let yPos = 50;
+                      const leftMargin = 40;
+                      const rightMargin = 555;
+                      const pageWidth = 595;
+                      
+                      // Add Logo in top right corner if available
+                      if (organisation?.logoUrl) {
+                        try {
+                          const logoImg = new Image();
+                          logoImg.crossOrigin = "anonymous";
+                          logoImg.src = organisation.logoUrl;
+                          await new Promise((resolve, reject) => {
+                            logoImg.onload = resolve;
+                            logoImg.onerror = reject;
+                          });
+                          pdf.addImage(logoImg, "PNG", rightMargin - 60, 30, 50, 50);
+                        } catch (error) {
+                          console.log("Could not load logo image");
+                        }
+                      }
+                      
+                      // Company Header
+                      pdf.setFontSize(18);
+                      pdf.setFont("helvetica", "bold");
+                      pdf.text(organisation?.orgName || "Company Name", leftMargin, yPos);
+                      yPos += 15;
+                      
+                      pdf.setFontSize(9);
+                      pdf.setFont("helvetica", "normal");
+                      if (organisation?.address) {
+                        pdf.text(organisation.address, leftMargin, yPos);
+                        yPos += 12;
+                      }
+                      if (organisation?.city && organisation?.state) {
+                        pdf.text(`${organisation.city} - ${organisation.pinCode || ""}, ${organisation.state}, ${organisation.country || "India"}`, leftMargin, yPos);
+                        yPos += 12;
+                      }
+                      if (organisation?.adminPhone || organisation?.adminEmail) {
+                        const contactLine = `${organisation.adminPhone ? `Phone: ${organisation.adminPhone}` : ""}${organisation.adminPhone && organisation.adminEmail ? " | " : ""}${organisation.adminEmail ? `Email: ${organisation.adminEmail}` : ""}`;
+                        pdf.text(contactLine, leftMargin, yPos);
+                        yPos += 12;
+                      }
+                      if (organisation?.gstin || organisation?.pan) {
+                        const taxLine = `${organisation.gstin ? `GSTIN: ${organisation.gstin}` : ""}${organisation.gstin && organisation.pan ? " | " : ""}${organisation.pan ? `PAN: ${organisation.pan}` : ""}`;
+                        pdf.text(taxLine, leftMargin, yPos);
+                        yPos += 12;
+                      }
+                      yPos += 13;
+                      
+                      pdf.setLineWidth(1);
+                      pdf.line(leftMargin, yPos, rightMargin, yPos);
+                      yPos += 20;
+                      
+                      pdf.setFontSize(16);
+                      pdf.setFont("helvetica", "bold");
+                      const centerX = pageWidth / 2;
+                      pdf.text("PURCHASE ORDER", centerX, yPos, { align: "center" });
+                      yPos += 25;
+                      
+                      pdf.setFontSize(10);
+                      pdf.setFont("helvetica", "normal");
+                      pdf.text(`PO No: ${viewingPO.poNumber}`, leftMargin, yPos);
+                      pdf.text(`Date: ${format(new Date(viewingPO.date), "dd MMM yyyy")}`, rightMargin - 100, yPos, { align: "right" });
+                      yPos += 25;
+                      
+                      // Vendor Information
+                      pdf.setFontSize(12);
+                      pdf.setFont("helvetica", "bold");
+                      pdf.text("Vendor:", leftMargin, yPos);
+                      yPos += 15;
+                      
+                      pdf.setFontSize(10);
+                      pdf.setFont("helvetica", "normal");
+                      pdf.text(viewingPO.vendorName, leftMargin, yPos);
+                      yPos += 12;
+                      
+                      if (viewingPO.vendorAddress) {
+                        const addressLines = pdf.splitTextToSize(viewingPO.vendorAddress, 250);
+                        pdf.text(addressLines, leftMargin, yPos);
+                        yPos += addressLines.length * 12;
+                      }
+                      
+                      if (viewingPO.vendorGstin) {
+                        pdf.text(`GSTIN: ${viewingPO.vendorGstin}`, leftMargin, yPos);
+                        yPos += 12;
+                      }
+                      
+                      if (viewingPO.vendorContact) {
+                        pdf.text(`Contact: ${viewingPO.vendorContact}`, leftMargin, yPos);
+                        yPos += 12;
+                      }
+                      
+                      yPos += 15;
+                      
+                      // Delivery Address
+                      pdf.setFontSize(12);
+                      pdf.setFont("helvetica", "bold");
+                      pdf.text("Deliver To:", leftMargin, yPos);
+                      yPos += 15;
+                      
+                      pdf.setFontSize(10);
+                      pdf.setFont("helvetica", "normal");
+                      const deliveryLines = pdf.splitTextToSize(viewingPO.deliverTo, 250);
+                      pdf.text(deliveryLines, leftMargin, yPos);
+                      yPos += deliveryLines.length * 12;
+                      
+                      if (viewingPO.deliverGstin) {
+                        pdf.text(`GSTIN: ${viewingPO.deliverGstin}`, leftMargin, yPos);
+                        yPos += 12;
+                      }
+                      yPos += 20;
+                      
+                      // Line Items Table
+                      pdf.setFontSize(12);
+                      pdf.setFont("helvetica", "bold");
+                      pdf.text("Items:", leftMargin, yPos);
+                      yPos += 15;
+                      
+                      // Table Header
+                      pdf.setFontSize(9);
+                      pdf.setFont("helvetica", "bold");
+                      const colWidths = { desc: 300, qty: 60, rate: 80, amount: 80 };
+                      let xPos = leftMargin;
+                      
+                      pdf.text("Description", xPos, yPos);
+                      xPos += colWidths.desc;
+                      pdf.text("Qty", xPos, yPos, { align: "right" });
+                      xPos += colWidths.qty;
+                      pdf.text("Rate", xPos, yPos, { align: "right" });
+                      xPos += colWidths.rate;
+                      pdf.text("Amount", xPos, yPos, { align: "right" });
+                      
+                      yPos += 5;
+                      pdf.line(leftMargin, yPos, rightMargin, yPos);
+                      yPos += 15;
+                      
+                      // Table Rows
+                      pdf.setFont("helvetica", "normal");
+                      const validItems = viewingPO.items || [];
+                      
+                      for (const item of validItems) {
+                        if (yPos > 750) {
+                          pdf.addPage();
+                          yPos = 40;
+                        }
+                        
+                        xPos = leftMargin;
+                        const descLines = pdf.splitTextToSize(item.description, colWidths.desc - 10);
+                        pdf.text(descLines, xPos, yPos);
+                        
+                        xPos += colWidths.desc;
+                        pdf.text(String(item.qty), xPos, yPos, { align: "right" });
+                        
+                        xPos += colWidths.qty;
+                        pdf.text(parseFloat(String(item.rate)).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), xPos, yPos, { align: "right" });
+                        
+                        xPos += colWidths.rate;
+                        pdf.text(parseFloat(String(item.amount)).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), xPos, yPos, { align: "right" });
+                        
+                        yPos += Math.max(descLines.length * 12, 15);
+                      }
+                      
+                      yPos += 10;
+                      pdf.line(leftMargin, yPos, rightMargin, yPos);
+                      yPos += 15;
+                      
+                      // Totals
+                      pdf.setFont("helvetica", "normal");
+                      xPos = rightMargin - 160;
+                      pdf.text("Subtotal:", xPos, yPos);
+                      pdf.text(`INR ${parseFloat(String(viewingPO.subtotal)).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, rightMargin, yPos, { align: "right" });
+                      yPos += 15;
+                      
+                      pdf.text(`${viewingPO.taxType} (${viewingPO.taxRate}%):`, xPos, yPos);
+                      pdf.text(`INR ${parseFloat(String(viewingPO.taxAmount)).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, rightMargin, yPos, { align: "right" });
+                      yPos += 15;
+                      
+                      pdf.setFont("helvetica", "bold");
+                      pdf.text("Total:", xPos, yPos);
+                      pdf.text(`INR ${parseFloat(String(viewingPO.total)).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, rightMargin, yPos, { align: "right" });
+                      yPos += 12;
+                      
+                      // Amount in Words
+                      pdf.setFont("helvetica", "italic");
+                      pdf.setFontSize(8);
+                      pdf.text(`Amount in Words: ${numberToWords(Math.floor(parseFloat(String(viewingPO.total))))}`, leftMargin, yPos);
+                      yPos += 20;
+                      
+                      // Terms
+                      if (viewingPO.paymentTerms || viewingPO.deliveryTerms) {
+                        pdf.setFont("helvetica", "normal");
+                        pdf.setFontSize(9);
+                        
+                        if (viewingPO.paymentTerms) {
+                          pdf.text("Payment Terms:", leftMargin, yPos);
+                          yPos += 12;
+                          pdf.text(viewingPO.paymentTerms, leftMargin + 10, yPos);
+                          yPos += 15;
+                        }
+                        
+                        if (viewingPO.deliveryTerms) {
+                          pdf.text("Delivery Terms:", leftMargin, yPos);
+                          yPos += 12;
+                          pdf.text(viewingPO.deliveryTerms, leftMargin + 10, yPos);
+                          yPos += 15;
+                        }
+                      }
+                      
+                      if (viewingPO.remarks) {
+                        pdf.text("Remarks:", leftMargin, yPos);
+                        yPos += 12;
+                        const remarkLines = pdf.splitTextToSize(viewingPO.remarks, pageWidth - 80);
+                        pdf.text(remarkLines, leftMargin + 10, yPos);
+                      }
+                      
+                      // Footer
+                      const footerY = 820;
+                      pdf.setFontSize(8);
+                      pdf.setFont("helvetica", "italic");
+                      pdf.setTextColor(100, 100, 100);
+                      
+                      if (organisation) {
+                        const footerText = `${organisation.orgName || ""} | ${organisation.address || ""}, ${organisation.city || ""} - ${organisation.pinCode || ""}, ${organisation.state || ""}, ${organisation.country || "India"}`;
+                        const footerLines = pdf.splitTextToSize(footerText, pageWidth - 80);
+                        pdf.text(footerLines, centerX, footerY, { align: "center" });
+                      }
+                      
+                      pdf.save(`${viewingPO.poNumber || "purchase-order"}.pdf`);
+                      toast({ title: "Success", description: "Purchase Order exported to PDF successfully" });
+                    } catch (error) {
+                      toast({ title: "Error", description: "Failed to export PDF", variant: "destructive" });
+                    }
+                  }}
+                  data-testid="button-export-pdf"
+                >
+                  <Download className="h-4 w-4 mr-2" />
+                  Export PDF
+                </Button>
                 <Button variant="outline" onClick={() => setViewOpen(false)}>
                   Close
                 </Button>
