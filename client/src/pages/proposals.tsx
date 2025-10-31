@@ -204,9 +204,17 @@ export default function Proposals() {
     if (!editingProposal && (watchCustomerId || watchClientName)) {
       const fetchProposalNumber = async () => {
         try {
+          const token = localStorage.getItem("token");
+          const headers: Record<string, string> = {};
+          
+          if (token) {
+            headers["Authorization"] = `Bearer ${token}`;
+          }
+
           const customerId = watchCustomerId || "none";
           const clientNameParam = watchClientName ? `?clientName=${encodeURIComponent(watchClientName)}` : "";
           const response = await fetch(`/api/proposals/generate-number/${customerId}${clientNameParam}`, {
+            headers,
             credentials: "include",
           });
           if (response.ok) {
@@ -335,7 +343,15 @@ export default function Proposals() {
 
   const handleEdit = async (proposal: Proposal) => {
     try {
+      const token = localStorage.getItem("token");
+      const headers: Record<string, string> = {};
+      
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
       const lineItemsResponse = await fetch(`/api/proposals/${proposal.id}/line-items`, {
+        headers,
         credentials: "include",
       });
       
@@ -398,11 +414,19 @@ export default function Proposals() {
 
   const handleView = async (proposal: Proposal) => {
     try {
+      const token = localStorage.getItem("token");
+      const headers: Record<string, string> = {};
+      
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
       // Fetch line items using queryClient for proper authentication
       const items = await queryClient.fetchQuery({
         queryKey: ["/api/proposals", proposal.id, "line-items"],
         queryFn: async () => {
           const response = await fetch(`/api/proposals/${proposal.id}/line-items`, {
+            headers,
             credentials: "include",
           });
           if (!response.ok) {
