@@ -1558,7 +1558,7 @@ export default function PurchaseOrders() {
                       pdf.setFontSize(10);
                       pdf.setFont("helvetica", "normal");
                       pdf.text(`PO No: ${viewingPO.poNumber}`, leftMargin, yPos);
-                      pdf.text(`Date: ${format(new Date(viewingPO.date), "dd MMM yyyy")}`, rightMargin - 100, yPos, { align: "right" });
+                      pdf.text(`Date: ${format(new Date(viewingPO.poDate), "dd MMM yyyy")}`, rightMargin - 100, yPos, { align: "right" });
                       yPos += 25;
                       
                       // Vendor Information
@@ -1726,7 +1726,8 @@ export default function PurchaseOrders() {
                       pdf.save(`${viewingPO.poNumber || "purchase-order"}.pdf`);
                       toast({ title: "Success", description: "Purchase Order exported to PDF successfully" });
                     } catch (error) {
-                      toast({ title: "Error", description: "Failed to export PDF", variant: "destructive" });
+                      console.error("PDF Export Error:", error);
+                      toast({ title: "Error", description: `Failed to export PDF: ${error instanceof Error ? error.message : 'Unknown error'}`, variant: "destructive" });
                     }
                   }}
                   data-testid="button-export-pdf"
