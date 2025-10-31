@@ -12,12 +12,13 @@ EcoSmartCRM is a SaaS CRM platform designed for IT System Integrators, streamlin
   - **Frontend**: 
     - Built Organisation Profile Management page with tabbed interface (General, Admin, Statutory, Billing, Security, Audit tabs). Features include form persistence, automatic data loading after save, comprehensive audit trail display, and admin-only access control. Successfully tested end-to-end.
     - Built Licensing Management page displaying license plans with pricing tiers (Trial, Starter, Professional, Enterprise). Features include create/edit license plans, monthly/annual pricing display, user and storage limits, active/inactive status indicators, and admin-only access. Successfully tested end-to-end.
-- **Organisation Logo Integration in PDF Exports (October 31, 2025)**: 
-  - Added Logo URL field to Organisation Profile form for uploading/specifying company logo
-  - Updated Purchase Order PDF generation to display organisation logo in top right corner (50x50 px) and organisation address in footer
-  - Updated Proposal PDF generation to display organisation logo in top right corner and organisation address in footer
-  - Replaced all hardcoded company information ("Ecotech Global Services") with dynamic data from organisation profile
-  - PDFs now dynamically include organisation name, address, contact details (phone/email), and statutory information (GSTIN, PAN) from database
+- **Organisation Logo File Upload & PDF Integration (October 31, 2025)**: 
+  - **File Upload System**: Implemented secure PNG/JPG logo upload functionality with multer middleware. Files saved to `public/uploads/logos/` with unique filenames (format: `logo-{timestamp}-{random}.{ext}`). Maximum file size: 5MB. Backend endpoint: POST `/api/upload/logo` (requires JWT authentication).
+  - **Static File Serving**: Configured Express to serve uploaded files from `/uploads` route, making uploaded logos accessible for PDF generation.
+  - **Organisation Profile Form**: Replaced URL input with native file upload input. Features include instant image preview (80x80 px), file validation (type and size), remove button for selected files, and persistence across page refreshes.
+  - **PDF Generation**: Updated Purchase Order and Proposal PDF generation to display uploaded organisation logo in top right corner (50x50 px), with organisation address in footer.
+  - **Dynamic Company Branding**: Replaced all hardcoded company information ("Ecotech Global Services") with dynamic data from organisation profile. PDFs now include organisation name, address, contact details (phone/email), and statutory information (GSTIN, PAN) from database.
+  - **Upload Flow**: User selects file → client-side validation → preview generation → on Save, file uploads to server → server returns logoUrl path → organisation record updated with new logoUrl → logo persists and displays in PDFs.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
