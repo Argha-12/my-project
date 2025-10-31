@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,7 +27,7 @@ export default function OrganisationProfilePage() {
 
   const form = useForm<InsertOrganisation>({
     resolver: zodResolver(insertOrganisationSchema),
-    defaultValues: organisation || {
+    defaultValues: {
       orgId: "",
       orgName: "",
       website: "",
@@ -53,6 +53,36 @@ export default function OrganisationProfilePage() {
       passwordPolicy: "minimum-8-chars",
     },
   });
+
+  useEffect(() => {
+    if (organisation) {
+      form.reset({
+        orgId: organisation.orgId,
+        orgName: organisation.orgName,
+        website: organisation.website || "",
+        logoUrl: organisation.logoUrl || "",
+        adminName: organisation.adminName,
+        adminEmail: organisation.adminEmail,
+        adminPhone: organisation.adminPhone,
+        address: organisation.address,
+        city: organisation.city,
+        state: organisation.state,
+        country: organisation.country,
+        pinCode: organisation.pinCode,
+        gstin: organisation.gstin || "",
+        pan: organisation.pan || "",
+        cin: organisation.cin || "",
+        msme: organisation.msme || "",
+        timezone: organisation.timezone || "Asia/Kolkata",
+        currency: organisation.currency || "INR",
+        invoiceTerms: organisation.invoiceTerms || "Net 30",
+        supportingDocs: organisation.supportingDocs || [],
+        twoFactorEnabled: organisation.twoFactorEnabled,
+        sessionTimeout: organisation.sessionTimeout,
+        passwordPolicy: organisation.passwordPolicy || "minimum-8-chars",
+      });
+    }
+  }, [organisation, form]);
 
   const createOrUpdateMutation = useMutation({
     mutationFn: async (data: InsertOrganisation) => {
