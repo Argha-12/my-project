@@ -10,7 +10,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/hooks/use-toast";
-import { Building2, User, FileText, CreditCard, Shield, History } from "lucide-react";
+import { Building2, User, FileText, CreditCard, Shield, History, Upload, X } from "lucide-react";
 import { insertOrganisationSchema, type Organisation, type InsertOrganisation, type OrganisationAudit } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { format } from "date-fns";
@@ -18,6 +18,8 @@ import { format } from "date-fns";
 export default function OrganisationProfilePage() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("general");
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState<string>("");
 
   const { data: organisations = [], isLoading } = useQuery<Organisation[]>({
     queryKey: ["/api/organisations"],
@@ -113,9 +115,82 @@ export default function OrganisationProfilePage() {
     enabled: !!organisation?.id,
   });
 
-  const onSubmit = (data: InsertOrganisation) => {
-    createOrUpdateMutation.mutate(data);
+  const onSubmit = async (data: InsertOrganisation) => {
+    try {
+      let updatedData = { ...data };
+      
+      // Upload logo if a new file is selected
+      if (logoFile) {
+        const formData = new FormData();
+        formData.append("logo", logoFile);
+        
+        const token = localStorage.getItem("token");
+        const response = await fetch("/api/upload/logo", {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          body: formData,
+        });
+        
+        if (!response.ok) {
+          throw new Error("Failed to upload logo");
+        }
+        
+        const { logoUrl } = await response.json();
+        updatedData.logoUrl = logoUrl;
+      }
+      
+      createOrUpdateMutation.mutate(updatedData);
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to upload logo",
+        variant: "destructive",
+      });
+    }
   };
+
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 5 * 1024 * 1024) {
+        toast({
+          title: "Error",
+          description: "Logo file size must be less than 5MB",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      if (!file.type.match(/^image\/(png|jpeg|jpg)$/)) {
+        toast({
+          title: "Error",
+          description: "Only PNG and JPG images are allowed",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      setLogoFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setLogoPreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const removeLogo = () => {
+    setLogoFile(null);
+    setLogoPreview("");
+  };
+
+  useEffect(() => {
+    if (organisation?.logoUrl) {
+      setLogoPreview(organisation.logoUrl);
+    }
+  }, [organisation]);
 
   if (isLoading) {
     return (
@@ -212,19 +287,44 @@ export default function OrganisationProfilePage() {
                     )}
                   />
 
-                  <FormField
-                    control={form.control}
-                    name="logoUrl"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Organisation Logo URL</FormLabel>
-                        <FormControl>
-                          <Input {...field} value={field.value || ""} placeholder="https://example.com/logo.png" data-testid="input-logo-url" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
+                  <div className="space-y-2">
+                    <FormLabel>Organisation Logo</FormLabel>
+                    <div className="flex items-center gap-4">
+                      {logoPreview && (
+                        <div className="relative">
+                          <img 
+                            src={logoPreview} 
+                            alt="Organisation Logo" 
+                            className="h-20 w-20 object-contain border rounded"
+                          />
+                          {logoFile && (
+                            <Button
+                              type="button"
+                              variant="destructive"
+                              size="icon"
+                              className="absolute -top-2 -right-2 h-6 w-6"
+                              onClick={removeLogo}
+                              data-testid="button-remove-logo"
+                            >
+                              <X className="h-3 w-3" />
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                      <div className="flex-1">
+                        <Input
+                          type="file"
+                          accept="image/png,image/jpeg,image/jpg"
+                          onChange={handleLogoChange}
+                          data-testid="input-logo-file"
+                          className="cursor-pointer"
+                        />
+                        <p className="text-xs text-muted-foreground mt-1">
+                          PNG or JPG, max 5MB
+                        </p>
+                      </div>
+                    </div>
+                  </div>
 
                   <FormField
                     control={form.control}
