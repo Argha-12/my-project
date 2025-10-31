@@ -22,6 +22,9 @@ export const attendanceStatusEnum = pgEnum("attendance_status", ["Present", "Abs
 export const assetStatusEnum = pgEnum("asset_status", ["Active", "Maintenance", "Retired", "Disposed"]);
 export const proposalStatusEnum = pgEnum("proposal_status", ["Draft", "Submitted", "Sent", "Accepted", "Rejected", "Revised"]);
 export const poStatusEnum = pgEnum("po_status", ["Draft", "Issued", "Cancelled"]);
+export const licenseTypeEnum = pgEnum("license_type", ["Trial", "Starter", "Professional", "Enterprise"]);
+export const licenseStatusEnum = pgEnum("license_status", ["Active", "Expired", "Suspended", "Cancelled"]);
+export const currencyEnum = pgEnum("currency", ["INR", "USD", "EUR", "GBP"]);
 export const productServiceEnum = pgEnum("product_service", [
   "End point security",
   "Email Security",
@@ -611,3 +614,155 @@ export type InsertPurchaseOrder = z.infer<typeof insertPurchaseOrderSchema>;
 
 export type PurchaseOrderItem = typeof purchaseOrderItems.$inferSelect;
 export type InsertPurchaseOrderItem = z.infer<typeof insertPurchaseOrderItemSchema>;
+
+// Organisation Profile table
+export const organisations = pgTable("organisations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  
+  // General Information
+  orgId: text("org_id").notNull().unique(), // Unique org identifier (ORG-XXXX-YYYY)
+  orgName: text("org_name").notNull(),
+  website: text("website"),
+  logoUrl: text("logo_url"),
+  
+  // Admin Details
+  adminName: text("admin_name").notNull(),
+  adminEmail: text("admin_email").notNull(),
+  adminPhone: text("admin_phone").notNull(),
+  
+  // Address
+  address: text("address").notNull(),
+  city: text("city").notNull(),
+  state: text("state").notNull(),
+  country: text("country").notNull().default("India"),
+  pinCode: text("pin_code").notNull(),
+  
+  // Statutory Details
+  gstin: text("gstin"), // GST Identification Number
+  pan: text("pan"), // PAN Number
+  cin: text("cin"), // Corporate Identification Number
+  msme: text("msme"), // MSME Registration Number
+  
+  // Billing Preferences
+  timezone: text("timezone").default("Asia/Kolkata"),
+  currency: currencyEnum("currency").default("INR"),
+  invoiceTerms: text("invoice_terms").default("Net 30"),
+  
+  // Supporting Documents (stored as JSON array of file paths)
+  supportingDocs: text("supporting_docs").array(),
+  
+  // Security Settings
+  twoFactorEnabled: boolean("two_factor_enabled").default(false),
+  sessionTimeout: integer("session_timeout").default(30), // Minutes
+  passwordPolicy: text("password_policy").default("minimum-8-chars"),
+  
+  // Metadata
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// License Plans table
+export const licensePlans = pgTable("license_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  planName: text("plan_name").notNull().unique(), // Starter, Professional, Enterprise
+  planType: licenseTypeEnum("plan_type").notNull(),
+  maxUsers: integer("max_users").notNull(),
+  maxStorage: integer("max_storage").notNull(), // In GB
+  monthlyPrice: decimal("monthly_price", { precision: 10, scale: 2 }).notNull(),
+  annualPrice: decimal("annual_price", { precision: 10, scale: 2 }).notNull(),
+  features: text("features").array(), // Array of feature names
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+// Organisation Subscriptions table
+export const subscriptions = pgTable("subscriptions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organisationId: varchar("organisation_id").references(() => organisations.id).notNull(),
+  planId: varchar("plan_id").references(() => licensePlans.id).notNull(),
+  
+  // License Details
+  licenseKey: text("license_key").notNull().unique(), // Generated license key
+  status: licenseStatusEnum("status").notNull().default("Active"),
+  
+  // Subscription Dates
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  renewalDate: timestamp("renewal_date"),
+  
+  // Usage Limits
+  currentUsers: integer("current_users").default(0),
+  maxUsers: integer("max_users").notNull(),
+  currentStorage: decimal("current_storage", { precision: 10, scale: 2 }).default("0"), // In GB
+  maxStorage: integer("max_storage").notNull(), // In GB
+  
+  // Billing
+  billingCycle: text("billing_cycle").notNull(), // Monthly / Annual
+  amount: decimal("amount", { precision: 10, scale: 2 }).notNull(),
+  lastPaymentDate: timestamp("last_payment_date"),
+  nextPaymentDate: timestamp("next_payment_date"),
+  
+  // Notifications
+  renewalReminderSent: boolean("renewal_reminder_sent").default(false),
+  gracePeriodDays: integer("grace_period_days").default(15),
+  
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+// Audit Trail for Organisation Profile Updates
+export const organisationAudit = pgTable("organisation_audit", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  organisationId: varchar("organisation_id").references(() => organisations.id).notNull(),
+  userId: varchar("user_id").references(() => users.id).notNull(),
+  action: text("action").notNull(), // Created, Updated, Deleted
+  fieldChanged: text("field_changed"),
+  oldValue: text("old_value"),
+  newValue: text("new_value"),
+  timestamp: timestamp("timestamp").defaultNow().notNull(),
+});
+
+// Insert Schemas
+export const insertOrganisationSchema = createInsertSchema(organisations).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertLicensePlanSchema = createInsertSchema(licensePlans).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertSubscriptionSchema = createInsertSchema(subscriptions).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  startDate: z.preprocess((arg) => {
+    if (typeof arg === "string") return new Date(arg);
+    return arg;
+  }, z.date()),
+  endDate: z.preprocess((arg) => {
+    if (typeof arg === "string") return new Date(arg);
+    return arg;
+  }, z.date()),
+});
+
+export const insertOrganisationAuditSchema = createInsertSchema(organisationAudit).omit({
+  id: true,
+  timestamp: true,
+});
+
+// Types
+export type Organisation = typeof organisations.$inferSelect;
+export type InsertOrganisation = z.infer<typeof insertOrganisationSchema>;
+
+export type LicensePlan = typeof licensePlans.$inferSelect;
+export type InsertLicensePlan = z.infer<typeof insertLicensePlanSchema>;
+
+export type Subscription = typeof subscriptions.$inferSelect;
+export type InsertSubscription = z.infer<typeof insertSubscriptionSchema>;
+
+export type OrganisationAudit = typeof organisationAudit.$inferSelect;
+export type InsertOrganisationAudit = z.infer<typeof insertOrganisationAuditSchema>;
